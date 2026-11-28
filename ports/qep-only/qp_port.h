@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -44,10 +44,10 @@
 #endif
 
 // include files -------------------------------------------------------------
-#include <stdint.h>     // Exact-width types. WG14/N843 C99 Standard
-#include <stdbool.h>    // Boolean type.      WG14/N843 C99 Standard
-#include <stddef.h>     // size_t type        ISO/IEC 9899:1990 Standard
 #include "qp_config.h"  // QP configuration from the application
+// event-pool type for the package-scope interface (not used by QEP)
+#define QF_EPOOL_TYPE_  QMPool
+
 #include "qp.h"         // QP platform-independent public interface
 
 #endif // QP_PORT_H_

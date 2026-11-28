@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -89,6 +89,48 @@
 #define QS_CRIT_EXIT()                  ((void)0)
 
 //============================================================================
+// QS constants (also available when QS is inactive, so that Application code
+// such as enumerations of application-specific records need no #ifdef Q_SPY)
+// QS record groups (for QS_GLB_FILTER())
+#define QS_GRP_ALL  ((int_fast16_t)0xF0)
+#define QS_GRP_SM   ((int_fast16_t)0xF1)
+#define QS_GRP_AO   ((int_fast16_t)0xF2)
+#define QS_GRP_EQ   ((int_fast16_t)0xF3)
+#define QS_GRP_MP   ((int_fast16_t)0xF4)
+#define QS_GRP_TE   ((int_fast16_t)0xF5)
+#define QS_GRP_QF   ((int_fast16_t)0xF6)
+#define QS_GRP_SC   ((int_fast16_t)0xF7)
+#define QS_GRP_SEM  ((int_fast16_t)0xF8)
+#define QS_GRP_MTX  ((int_fast16_t)0xF9)
+#define QS_GRP_U0   ((int_fast16_t)0xFA)
+#define QS_GRP_U1   ((int_fast16_t)0xFB)
+#define QS_GRP_U2   ((int_fast16_t)0xFC)
+#define QS_GRP_U3   ((int_fast16_t)0xFD)
+#define QS_GRP_U4   ((int_fast16_t)0xFE)
+#define QS_GRP_UA   ((int_fast16_t)0xFF)
+
+// QS user record group offsets (for app-specific records)
+#define QS_USER     ((enum_t)100)
+#define QS_USER0    QS_USER
+#define QS_USER1    ((enum_t)(QS_USER + 5))
+#define QS_USER2    ((enum_t)(QS_USER + 10))
+#define QS_USER3    ((enum_t)(QS_USER + 15))
+#define QS_USER4    ((enum_t)(QS_USER + 20))
+
+// QS ID group offsets (for QS_LOC_FILTER())
+#define QS_ID_AO   ((uint_fast16_t)0)
+#define QS_ID_EP   ((uint_fast16_t)64)
+#define QS_ID_EQ   ((uint_fast16_t)80)
+#define QS_ID_AP   ((uint_fast16_t)96)
+
+// QS ID groups (for QS_LOC_FILTER())
+#define QS_IDS_ALL ((int_fast16_t)0xF0)
+#define QS_IDS_AO  ((int_fast16_t)0xF1)
+#define QS_IDS_EP  ((int_fast16_t)0xF2)
+#define QS_IDS_EQ  ((int_fast16_t)0xF3)
+#define QS_IDS_AP  ((int_fast16_t)0xF4)
+
+//============================================================================
 // interface used only for internal implementation, but not in applications
 #ifdef QP_IMPL
     // predefined QS trace records
@@ -110,7 +152,6 @@
     #define QS_TR_CRIT_EXIT()            ((void)0)
     #define QS_TR_ISR_ENTRY(isrnest_, prio_) ((void)0)
     #define QS_TR_ISR_EXIT(isrnest_, prio_)  ((void)0)
-    #define QS_ID_EP                     ((uint_fast16_t)64)
 #endif // QP_IMPL
 
 #endif // QS_DUMMY_H_

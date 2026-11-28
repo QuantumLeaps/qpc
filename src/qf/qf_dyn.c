@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -48,10 +48,10 @@ void QF_poolInit(
     uint_fast32_t const poolSize,
     uint_fast16_t const evtSize)
 {
-    uint8_t const poolNum = QF_priv_.maxPool_;
-
     QF_CRIT_STAT
     QF_CRIT_ENTRY();
+
+    uint8_t const poolNum = QF_priv_.maxPool_;
 
     // the maximum of initialized pools so far must be in the configured range
     Q_REQUIRE_INCRIT(100, poolNum < QF_MAX_EPOOL);
@@ -190,6 +190,9 @@ QEvt * QF_newX_(
 {
     QF_CRIT_STAT
     QF_CRIT_ENTRY();
+
+    // the signal must fit in the dynamic range of QSignal
+    Q_REQUIRE_INCRIT(600, (uint_fast32_t)sig <= 0xFFFFU);
 
     uint8_t const maxPool = QF_priv_.maxPool_;
 

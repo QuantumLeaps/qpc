@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -38,6 +38,10 @@
 #define NVIC_PEND    0xE000E200
 #define SCB_ICSR     0xE000ED04
 
+// upper bound of the code size of QK_thread_ret() up to the last
+// possible return address of the exception (all configurations, in bytes)
+#define QK_THREAD_RET_SIZE 64
+
 // helper macros to "stringify" values
 #define VAL(x) #x
 #define STRINGIFY(x) VAL(x)
@@ -57,17 +61,9 @@ void NMI_Handler(void);
 //
 // NOTE:
 // The following interrupt disabling/enabling as well as critical section
-// entry/exit functions are defined as "weak" so that they can be
-// re-implemented differently at the application level.
-//
-// NOTE:
-// For best performance, these functions are implemented in assembly,
-// but they can be implemented in C as well.
-
-#pragma weak QF_int_disable_
-#pragma weak QF_int_enable_
-#pragma weak QF_crit_entry_
-#pragma weak QF_crit_exit_
+// entry/exit functions implement the run-time check of the non-nesting
+// critical section (error ids 100, 101, 110, 111). They are NOT "weak"
+// and must not be replaced at the application level.
 
 extern char const QF_port_module_[];
 __root // prevent removal with multi-file compilation
@@ -83,13 +79,19 @@ char const QF_port_module_[] = "qk_port";
 // Additionally, the function also asserts that the interrupts are
 // NOT disabled upon the entry to the function, which means that
 // this interrupt management policy CANNOT nest.
-__stackless
+__attribute__((naked))
 void QF_int_disable_(void) {
 __asm volatile (
 #ifdef QF_USE_BASEPRI   //--------- use BASEPRI for interrupt disabling?
+#ifndef Q_UNSAFE        //--------- check (not in the Q_UNSAFE build)
+    "  MRS     r0,PRIMASK       \n" // r0 <- PRIMASK (must not be set)
+    "  CBNZ    r0,QF_int_disable_error\n" // assert(PRIMASK == 0) before the erratum bracket
+#endif                  //--------- Q_UNSAFE
     "  MRS     r0,BASEPRI       \n" // r0 <- previous BASEPRI
     "  MOVS    r1,#" STRINGIFY(QF_USE_BASEPRI) "\n"
-    "  MSR     BASEPRI,r1       \n" // NOTE: Cortes-M7 erratum 837070 is OK
+    "  CPSID   i                \n" // Cortex-M7 r0p1 erratum 837070 workaround
+    "  MSR     BASEPRI,r1       \n" // raise BASEPRI (with PRIMASK set)
+    "  CPSIE   i                \n" // Cortex-M7 r0p1 erratum 837070 workaround
 #else                   //--------- use PRIMASK for disabling interrupts
     "  MRS     r0,PRIMASK       \n" // r0 <- previous PRIMASK
     "  CPSID   i                \n" // set PRIMASK
@@ -99,6 +101,7 @@ __asm volatile (
     "  BNE     QF_int_disable_error\n"
     "  BX      lr               \n"
     "QF_int_disable_error:      \n"
+    "  CPSID   i                \n" // Q_onError() runs with interrupts disabled
     "  LDR     r0,=QF_port_module_ \n"
     "  MOVS    r1,#100          \n"
     "  LDR     r2,=Q_onError    \n"
@@ -118,7 +121,7 @@ __asm volatile (
 // Additionally, the function also asserts that the interrupts ARE
 // disabled upon the entry to the function, which means that
 // this interrupt management policy CANNOT nest.
-__stackless
+__attribute__((naked))
 void QF_int_enable_(void) {
 __asm volatile (
 #ifdef QF_USE_BASEPRI   //--------- use BASEPRI for enabling interrupts?
@@ -133,13 +136,14 @@ __asm volatile (
 #endif                  //--------- check
 #ifdef QF_USE_BASEPRI   //--------- use BASEPRI for enabling interrupts?
     "  MOVS    r1,#0            \n"
-    "  MSR     BASEPRI,r1       \n" // NOTE: Cortes-M7 erratum 837070 is OK
+    "  MSR     BASEPRI,r1       \n" // lower BASEPRI (erratum 837070 N/A)
 #else                   //--------- use PRIMASK for enabling interrupts
     "  CPSIE   i                \n" // clear PRIMASK
 #endif                  //--------- use PRIMASK for enabling interrupts
     "  BX      lr               \n"
 #ifndef Q_UNSAFE        //--------- error path (not in the Q_UNSAFE build)
     "QF_int_enable_error:       \n"
+    "  CPSID   i                \n" // Q_onError() runs with interrupts disabled
     "  LDR     r0,=QF_port_module_ \n"
     "  MOVS    r1,#101          \n"
     "  LDR     r2,=Q_onError    \n"
@@ -157,13 +161,19 @@ __asm volatile (
 // Additionally, the function also asserts that the interrupts are
 // NOT disabled upon the entry to the function, which means that
 // this critical section CANNOT nest.
-__stackless
+__attribute__((naked))
 void QF_crit_entry_(void) {
 __asm volatile (
 #ifdef QF_USE_BASEPRI   //--------- use BASEPRI for critical section?
+#ifndef Q_UNSAFE        //--------- check (not in the Q_UNSAFE build)
+    "  MRS     r0,PRIMASK       \n" // r0 <- PRIMASK (must not be set)
+    "  CBNZ    r0,QF_crit_entry_error\n" // assert(PRIMASK == 0) before the erratum bracket
+#endif                  //--------- Q_UNSAFE
     "  MRS     r0,BASEPRI       \n" // r0 <- previous BASEPRI
     "  MOVS    r1,#" STRINGIFY(QF_USE_BASEPRI) "\n"
-    "  MSR     BASEPRI,r1       \n" // NOTE: Cortes-M7 erratum 837070 is OK
+    "  CPSID   i                \n" // Cortex-M7 r0p1 erratum 837070 workaround
+    "  MSR     BASEPRI,r1       \n" // raise BASEPRI (with PRIMASK set)
+    "  CPSIE   i                \n" // Cortex-M7 r0p1 erratum 837070 workaround
 #else                   //--------- use PRIMASK for critical section
     "  MRS     r0,PRIMASK       \n" // r0 <- previous PRIMASK
     "  CPSID   i                \n" // set PRIMASK
@@ -173,6 +183,7 @@ __asm volatile (
     "  BNE     QF_crit_entry_error\n"
     "  BX      lr               \n"
     "QF_crit_entry_error:       \n"
+    "  CPSID   i                \n" // Q_onError() runs with interrupts disabled
     "  LDR     r0,=QF_port_module_ \n"
     "  MOVS    r1,#110          \n"
     "  LDR     r2,=Q_onError    \n"
@@ -192,7 +203,7 @@ __asm volatile (
 // Additionally, the function also asserts that the interrupts ARE
 // disabled upon the entry to the function, which means that
 // this critical section CANNOT nest.
-__stackless
+__attribute__((naked))
 void QF_crit_exit_(void) {
 __asm volatile (
 #ifdef QF_USE_BASEPRI   //--------- use BASEPRI for critical section?
@@ -206,13 +217,14 @@ __asm volatile (
 #endif                  //--------- check
 #ifdef QF_USE_BASEPRI   //--------- use BASEPRI for critical section?
     "  MOVS    r1,#0            \n"
-    "  MSR     BASEPRI,r1       \n" // NOTE: Cortes-M7 erratum 837070 is OK
+    "  MSR     BASEPRI,r1       \n" // lower BASEPRI (erratum 837070 N/A)
 #else                   //--------- use PRIMASK
     "  CPSIE   i                \n" // clear PRIMASK
 #endif                  //--------- use PRIMASK
     "  BX      lr               \n"
 #ifndef Q_UNSAFE        //--------- error path (not in the Q_UNSAFE build)
     "QF_crit_exit_error:        \n"
+    "  CPSID   i                \n" // Q_onError() runs with interrupts disabled
     "  LDR     r0,=QF_port_module_ \n"
     "  MOVS    r1,#111          \n"
     "  LDR     r2,=Q_onError    \n"
@@ -240,13 +252,22 @@ void QK_init(void) {
 
 #ifdef QF_USE_BASEPRI   //--------- use BASEPRI for critical section?
 
-    // SCB_SYSPRI[2]:  SysTick
-    SCB_SYSPRI[2] = (SCB_SYSPRI[2] | (QF_USE_BASEPRI << 24U));
+    // BASEPRI threshold as an unsigned 32-bit value
+    // NOTE: the shifts below must not be performed in a signed type
+    uint32_t const basepri = QF_USE_BASEPRI;
 
-    // set all 240 possible IRQ priories to QF_USE_BASEPRI...
+    // SCB_SYSPRI[2]:  SysTick
+    SCB_SYSPRI[2] = (SCB_SYSPRI[2] | (basepri << 24U));
+
+    // set all possible IRQ priorities to QF_USE_BASEPRI...
+    // NOTE: ARMv8-M supports up to 480 IRQs, ARMv7-M up to 240 IRQs
+#if (__ARM_ARCH >= 8)
+    for (uint_fast8_t n = 0U; n < (480U/sizeof(uint32_t)); ++n) {
+#else
     for (uint_fast8_t n = 0U; n < (240U/sizeof(uint32_t)); ++n) {
-        NVIC_IP[n] = (QF_USE_BASEPRI << 24U) | (QF_USE_BASEPRI << 16U)
-                     | (QF_USE_BASEPRI << 8U) | QF_USE_BASEPRI;
+#endif
+        NVIC_IP[n] = (basepri << 24U) | (basepri << 16U)
+                     | (basepri << 8U) | basepri;
     }
 
 #endif                  //--------- use BASEPRI for critical section
@@ -291,7 +312,7 @@ void QK_init(void) {
 // entered immediately after the exit from the *last* nested interrupt (or
 // exception). In QK, this is exactly the time when the QK activator needs to
 // handle the asynchronous preemption.
-__stackless
+__attribute__((naked))
 void PendSV_Handler(void) {
 __asm volatile (
     "  PUSH    {r0,lr}          \n" // save stack-aligner + EXC_RETURN
@@ -353,7 +374,7 @@ __asm volatile (
 // NOT used to return from QK_thread_ret(). Instead QK_thread_ret()
 // "returns" by entering an exception (either NMI or IRQ).
 //
-__stackless
+__attribute__((naked))
 void QK_thread_ret(void) {
     __asm volatile (
 #ifdef QF_MEM_ISOLATE
@@ -368,9 +389,10 @@ void QK_thread_ret(void) {
     "  MOVS    r1,#1            \n"
     "  LSLS    r1,r1,#" STRINGIFY(QK_USE_IRQ_NUM & 0x1F) "\n" // r1 := IRQ bit
     "  STR     r1,[r0]          \n" // pend the IRQ
-
-    "  LDR     r0,=QF_int_enable_ \n"
-    "  BLX     r0               \n" // enable interrupts with PRIMASK
+    // NOTE: r0 and r1 are checked by the exception handler (origin check)
+    "  CPSIE   i                \n" // enable interrupts with PRIMASK
+    "  DSB                      \n" // the pended IRQ must be taken...
+    "  ISB                      \n" // ...before the next instruction
     // This code stops here and continues in the IRQ handler
 
 #else                   //--------- use the NMI (default)
@@ -378,6 +400,9 @@ void QK_thread_ret(void) {
     "  MOVS    r1,#1            \n"
     "  LSLS    r1,r1,#31        \n" // r1 := (1 << 31) (NMI bit)
     "  STR     r1,[r0]          \n" // ICSR[31] := 1 (pend NMI)
+    // NOTE: r0 and r1 are checked by the exception handler (origin check)
+    "  DSB                      \n" // the pended NMI must be taken...
+    "  ISB                      \n" // ...before the next instruction
     // This code stops here and continues in the NMI handler
     // NOTE: interrupts remain *disabled*.
 
@@ -405,12 +430,11 @@ void QK_thread_ret(void) {
     "  MOVS    r1,#1            \n"
     "  LSLS    r1,r1,#" STRINGIFY(QK_USE_IRQ_NUM & 0x1F) "\n" // r1 := IRQ bit
     "  STR     r1,[r0]          \n" // pend the IRQ
-#ifdef QF_USE_BASEPRI  //--------- QF_USE_BASEPRI
+    // NOTE: r0 and r1 are checked by the exception handler (origin check)
+    // NOTE: with QF_USE_BASEPRI, BASEPRI has been already cleared above
     "  CPSIE   i                \n" // enable interrupts with PRIMASK
-#else                  //--------- interrupt disabling with PRIMASK
-    "  LDR     r0,=QF_int_enable_ \n"
-    "  BLX     r0               \n" // enable interrupts with BASEPRI
-#endif                  //--------- interrupt disabling with PRIMASK
+    "  DSB                      \n" // the pended IRQ must be taken...
+    "  ISB                      \n" // ...before the next instruction
     // This code stops here and continues in the IRQ handler
 
 #else                   //--------- use the NMI (default)
@@ -418,6 +442,9 @@ void QK_thread_ret(void) {
     "  MOVS    r1,#1            \n"
     "  LSLS    r1,r1,#31        \n" // r1 := (1 << 31) (NMI bit)
     "  STR     r1,[r0]          \n" // ICSR[31] := 1 (pend NMI)
+    // NOTE: r0 and r1 are checked by the exception handler (origin check)
+    "  DSB                      \n" // the pended NMI must be taken...
+    "  ISB                      \n" // ...before the next instruction
     // NOTE: this code stops here and continues in the NMI handler
     // NOTE: PRIMASK remains *disabled*.
 
@@ -427,8 +454,7 @@ void QK_thread_ret(void) {
 
     // execution should *never* reach here, so the following code
     // enters the Q_onError() error handler
-    "  LDR     r0,=QF_int_disable_ \n"
-    "  BLX     r0               \n" // call QF_int_disable_()
+    "  CPSID   i                \n" // Q_onError() runs with interrupts disabled
     "  LDR     r0,=QF_port_module_ \n"
     "  MOVS    r1,#121          \n"
     "  LDR     r2,=Q_onError    \n"
@@ -443,21 +469,96 @@ void QK_thread_ret(void) {
 #ifdef QK_USE_IRQ_NUM   //--------- IRQ defined, use the specified IRQ
 
 // NOTE: The IRQ Handler is entered with interrupts already ENABLED
-__stackless
+__attribute__((naked))
 void QK_USE_IRQ_HANDLER(void) {
 __asm volatile (
+    // The handler must have been entered from QK_thread_ret(), which is
+    // verified by the EXC_RETURN value and by the exception stack frame:
+    // the return address must lie within QK_thread_ret() and the stacked
+    // r0 and r1 must hold the address of the pend register and the pend bit
+    // (true only from the pend instruction to the end of QK_thread_ret()).
+    // Any other origin (e.g., a hardware
+    // request of this IRQ) leaves the stack intact and enters the
+    // Q_onError() error handler.
+    //
+    // EXC_RETURN (in lr) must indicate: basic frame without the FPU context
+    // (bit 4 set), Thread mode (bit 3 set), Main Stack (bit 2 clear), so the
+    // preempted context is in the 8-register frame at the current sp.
+    "  MOV     r0,lr            \n" // r0 := EXC_RETURN
+    "  MOVS    r1,#0x1C         \n"
+    "  ANDS    r0,r0,r1         \n" // r0 := EXC_RETURN[4:2]
+    "  CMP     r0,#0x18         \n"
+    "  BNE     QK_irq_error \n" // not basic-frame/Thread/MSP?
+    "  LDR     r0,[sp,#(6*4)]   \n" // r0 := return address from the frame
+    "  LDR     r1,=QK_thread_ret \n" // r1 := QK_thread_ret (Thumb bit set)
+    "  CMP     r0,r1            \n"
+    "  BLO     QK_irq_error \n" // below QK_thread_ret()?
+    "  ADDS    r1,r1,#" STRINGIFY(QK_THREAD_RET_SIZE) "\n"
+    "  CMP     r0,r1            \n"
+    "  BHI     QK_irq_error \n" // above QK_thread_ret()?
+    "  LDR     r0,[sp,#(0*4)]   \n" // r0 := r0 from the frame
+    "  LDR     r1,=" STRINGIFY(NVIC_PEND + ((QK_USE_IRQ_NUM >> 5) << 2)) "\n"
+    "  CMP     r0,r1            \n"
+    "  BNE     QK_irq_error \n" // not the address of the pend register?
+    "  LDR     r0,[sp,#(1*4)]   \n" // r0 := r1 from the frame
+    "  MOVS    r1,#1            \n"
+    "  LSLS    r1,r1,#" STRINGIFY(QK_USE_IRQ_NUM & 0x1F) "\n"
+    "  CMP     r0,r1            \n"
+    "  BNE     QK_irq_error \n" // not the pend bit?
+
     "  ADD     sp,sp,#(8*4)     \n" // remove one 8-register exception frame
     "  POP     {r0,pc}          \n" // pop stack aligner and EXC_RETURN to pc
     // NOTE: this causes exception-return to the preempted *thread* context
+
+    "QK_irq_error:  \n"
+    "  CPSID   i                \n" // Q_onError() runs with interrupts disabled
+    "  LDR     r0,=QF_port_module_ \n"
+    "  MOVS    r1,#122          \n"
+    "  LDR     r2,=Q_onError    \n"
+    "  BX      r2               \n"
     );
 }
 
 #else                   //--------- IRQ NOT defined, use the NMI (default)
 
 // NOTE: The NMI_Handler() is entered with interrupts still DISABLED!
-__stackless
+__attribute__((naked))
 void NMI_Handler(void) {
 __asm volatile (
+    // The handler must have been entered from QK_thread_ret(), which is
+    // verified by the EXC_RETURN value and by the exception stack frame:
+    // the return address must lie within QK_thread_ret() and the stacked
+    // r0 and r1 must hold the address of the pend register and the pend bit
+    // (true only from the pend instruction to the end of QK_thread_ret()).
+    // Any other origin (e.g., a hardware
+    // NMI source) leaves the stack intact and enters the
+    // Q_onError() error handler.
+    //
+    // EXC_RETURN (in lr) must indicate: basic frame without the FPU context
+    // (bit 4 set), Thread mode (bit 3 set), Main Stack (bit 2 clear), so the
+    // preempted context is in the 8-register frame at the current sp.
+    "  MOV     r0,lr            \n" // r0 := EXC_RETURN
+    "  MOVS    r1,#0x1C         \n"
+    "  ANDS    r0,r0,r1         \n" // r0 := EXC_RETURN[4:2]
+    "  CMP     r0,#0x18         \n"
+    "  BNE     QK_nmi_error \n" // not basic-frame/Thread/MSP?
+    "  LDR     r0,[sp,#(6*4)]   \n" // r0 := return address from the frame
+    "  LDR     r1,=QK_thread_ret \n" // r1 := QK_thread_ret (Thumb bit set)
+    "  CMP     r0,r1            \n"
+    "  BLO     QK_nmi_error \n" // below QK_thread_ret()?
+    "  ADDS    r1,r1,#" STRINGIFY(QK_THREAD_RET_SIZE) "\n"
+    "  CMP     r0,r1            \n"
+    "  BHI     QK_nmi_error \n" // above QK_thread_ret()?
+    "  LDR     r0,[sp,#(0*4)]   \n" // r0 := r0 from the frame
+    "  LDR     r1,=" STRINGIFY(SCB_ICSR) "\n"
+    "  CMP     r0,r1            \n"
+    "  BNE     QK_nmi_error \n" // not the address of the pend register?
+    "  LDR     r0,[sp,#(1*4)]   \n" // r0 := r1 from the frame
+    "  MOVS    r1,#1            \n"
+    "  LSLS    r1,r1,#31        \n"
+    "  CMP     r0,r1            \n"
+    "  BNE     QK_nmi_error \n" // not the pend bit?
+
     "  ADD     sp,sp,#(8*4)     \n" // remove one 8-register exception frame
 
 #ifdef QF_USE_BASEPRI  //--------- QF_USE_BASEPRI
@@ -471,50 +572,18 @@ __asm volatile (
     // it is NOT used to used to return from the exception. (See POP {r0,pc})
 #endif                  //--------- interrupt disabling with PRIMASK
     "  POP     {r0,pc}          \n" // pop stack aligner and EXC_RETURN to pc
-    );
     // NOTE: this causes exception-return to the preempted *thread* context
+
+    "QK_nmi_error:  \n"
+    "  CPSID   i                \n" // Q_onError() runs with interrupts disabled
+    "  LDR     r0,=QF_port_module_ \n"
+    "  MOVS    r1,#122          \n"
+    "  LDR     r2,=Q_onError    \n"
+    "  BX      r2               \n"
+    );
 }
 
 #endif                  //--------- use the NMI
-
-//============================================================================
-#if (__ARM_ARCH == 6) // if ARMv6-M...
-
-// hand-optimized quick LOG2 in assembly (no CLZ instruction in ARMv6-M)
-__stackless
-uint_fast8_t QF_qlog2(uint32_t x) {
-    static uint8_t const log2LUT[16] = {
-        0U, 1U, 2U, 2U, 3U, 3U, 3U, 3U,
-        4U, 4U, 4U, 4U, 4U, 4U, 4U, 4U
-    };
-    uint_fast8_t n;
-
-__asm volatile (
-    "  MOVS    %[n],#0          \n"
-#if (QF_MAX_ACTIVE > 16U)
-    "  LSRS    r2,r0,#16        \n"
-    "  BEQ     QF_qlog2_1       \n"
-    "  MOVS    %[n],#16         \n"
-    "  MOVS    r0,r2            \n"
-    "QF_qlog2_1:                \n"
-#endif
-#if (QF_MAX_ACTIVE > 8U)
-    "  LSRS    r2,r0,#8         \n"
-    "  BEQ     QF_qlog2_2       \n"
-    "  ADDS    %[n],%[n],#8     \n"
-    "  MOVS    r0,r2            \n"
-    "QF_qlog2_2:                \n"
-#endif
-    "  LSRS    r2,r0,#4         \n"
-    "  BEQ.N   QF_qlog2_3       \n"
-    "  ADDS    %[n],%[n],#4     \n"
-    "  MOVS    r0,r2            \n"
-    "QF_qlog2_3:" : [n]"=r"(n)
-    );
-    return n + log2LUT[x];
-}
-
-#endif // ARMv6-M
 
 //============================================================================
 // NOTE1:
@@ -542,3 +611,10 @@ __asm volatile (
 // This is a COMPILER BARRIER only, not a CPU barrier. It says nothing about
 // instruction reordering or pipeline effects around CPSIE/MSR BASEPRI on the
 // core itself; that side is handled separately.
+//
+// Use in "naked" functions: the GCC documentation supports only basic asm
+// statements in "naked" functions, because the operands of an extended asm
+// statement can require compiler-generated code, which a "naked" function
+// does not have. The asm statements with the "memory" clobber have NO
+// operands, so the compiler generates no code of its own for them, and each
+// such function consists of the listed instructions only.

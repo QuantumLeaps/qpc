@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -48,10 +48,13 @@ extern QSignal QActive_maxPubSignal_;
 extern QTimeEvt QTimeEvt_timeEvtHead_[QF_MAX_TICK_RATE];
 
 
-// Bitmasks are for the QTimeEvt::flags attribute
+// Bitmask for the QTimeEvt::flags attribute
 #define QTE_FLAG_IS_LINKED      (1U << 7U) // linked in its tick-rate list
-#define QTE_FLAG_WAS_DISARMED   (1U << 6U) // the next timeout is valid
-#define QTE_FLAG_POSTED         (1U << 5U) // timeout posted, not acknowledged
+
+// Bitmasks only for the flags of the QS-RX time-event query (Query-TE),
+// derived from the QTimeEvt::nStale and QTimeEvt::nPosted counters
+#define QTE_FLAG_WAS_DISARMED   (1U << 6U) // no stale timeout (nStale == 0)
+#define QTE_FLAG_POSTED         (1U << 5U) // timeout(s) posted (nPosted != 0)
 
 // maximum number of time events linked at one tick rate (see code.dox)
 #if ((2U * QF_MAX_ACTIVE) > 8U)

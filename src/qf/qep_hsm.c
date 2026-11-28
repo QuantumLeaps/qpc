@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -146,13 +146,13 @@ void QHsm_ctor(QHsm * const me,
     };
     // no need to call the superclass' constructor QAsm_ctor() here
     me->super.vptr      = &vtable; // QHsm class' VTABLE
-    me->super.state.fun = Q_STATE_CAST(&QHsm_top); // the current state (top)
+    me->super.state.fun = &QHsm_top; // the current state (top)
     me->super.temp.fun  = initial; // the initial tran. handler
 }
 
 //............................................................................
 //! @protected @memberof QHsm
-QState QHsm_top(QHsm const * const me, QEvt const * const e) {
+QState QHsm_top(void * const me, QEvt const * const e) {
     // the top state handler implementation
     Q_UNUSED_PAR(me);
     Q_UNUSED_PAR(e);
@@ -187,7 +187,7 @@ void QHsm_init_(QAsm * const me,
     QStateHandler const s = me->state.fun; // current state
 
     // current state must be initialized to QHsm_top in QHsm_ctor()
-    Q_REQUIRE_LOCAL(200, s == Q_STATE_CAST(&QHsm_top));
+    Q_REQUIRE_LOCAL(200, s == &QHsm_top);
 
     // temp contains the top-most initial tran. handler, which must be valid
     Q_REQUIRE_LOCAL(210, me->temp.fun != Q_STATE_CAST(0));
@@ -257,14 +257,13 @@ void QHsm_dispatch_(QAsm * const me,
 #ifndef Q_UNSAFE
     uintptr_t const state_dis = me->temp.uint; // from invariant-300
 #endif
-    me->temp.fun = Q_STATE_CAST(0); // invalidate "stable state configuration"
 
     QS_CRIT_STAT
     QS_TRAN0_(QS_QEP_DISPATCH, s); // output QS record
 
     // process the event hierarchically...
     QStateHandler path[QHSM_MAX_PATH_LEN_]; // entry path array
-    me->temp.fun = s;
+    me->temp.fun = s; // NOTE: also invalidates "stable state configuration"
     QState r; // state handler return value
     size_t ip = QHSM_MAX_PATH_LEN_; // path index & fixed loop bound
     do {

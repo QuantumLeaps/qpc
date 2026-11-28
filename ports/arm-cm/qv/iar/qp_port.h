@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -29,9 +29,6 @@
 #ifndef QP_PORT_H_
 #define QP_PORT_H_
 
-#include <stdint.h>     // Exact-width types. WG14/N843 C99 Standard
-#include <stdbool.h>    // Boolean type.      WG14/N843 C99 Standard
-#include <stddef.h>     // size_t type        ISO/IEC 9899:1990 Standard
 #include <intrinsics.h> // IAR intrinsic functions
 #include "qp_config.h"  // QP configuration from the application
 
@@ -71,11 +68,9 @@
 
 // Efficient log2() ----------------------------------------------------------
 #if (__ARM_ARCH == 6) // ARMv6-M?
-    // hand-optimized LOG2 in assembly for Cortex-M0/M0+/M1(v6-M, v6S-M)
-    #define QF_LOG2(n_) QF_qlog2((uint32_t)(n_))
-
-    // hand-optimized quick LOG2 in assembly
-    uint_fast8_t QF_qlog2(uint32_t x);
+    // NOTE: QF_LOG2() is NOT defined for Cortex-M0/M0+/M1 (v6-M, v6S-M),
+    // which have no CLZ instruction, so the generic QF_LOG2() function
+    // defined in qf_qact.c is used.
 #else // ARMv7-M or higher
     // ARMv7-M or higher provide the CLZ instruction for fast LOG2
     #define QF_LOG2(n_) ((uint_fast8_t)(32U - __CLZ((unsigned long)(n_))))
@@ -131,8 +126,6 @@ void QV_init(void);
 #endif
 
 // include files -------------------------------------------------------------
-#include "qequeue.h"   // QV kernel uses the native QP event queue
-#include "qmpool.h"    // QV kernel uses the native QP memory pool
 #include "qp.h"        // QP framework
 #include "qv.h"        // QV kernel
 
@@ -146,12 +139,10 @@ void QF_crit_exit_(void);
 // NOTE1:
 // The critical section policy does not use the "saving and restoring"
 // interrupt status policy (macro QF_CRIT_STAT is defined to nothing).
-// However, this the QF critical sections might still be able to nest,
-// depending on the implementation of the QF_crit_entry_()/QF_crit_exit_()
-// functions. They are defined as "weak" in the qv_port.c module,
-// so the application can provide a different implementation.
-// Please see the definitions of the interrupt and critical-section
-// functions in the qv_port.c module for details.
+// The QF critical sections must NOT nest. The functions
+// QF_int_disable_()/QF_int_enable_() and QF_crit_entry_()/QF_crit_exit_(),
+// defined in the qv_port.c module, check this at run time (error ids
+// 100, 101, 110, 111) and must not be replaced by the application.
 //
 // NOTE2:
 // On Cortex-M0/M0+/M1 (architecture ARMv6-M, ARMv6S-M), the interrupt

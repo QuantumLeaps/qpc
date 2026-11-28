@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -52,15 +52,17 @@ void QTimeEvt_ctorX(QTimeEvt * const me,
     enum_t const sig,
     uint_fast8_t const tickRate)
 {
-    QF_CRIT_STAT
-    QF_CRIT_ENTRY();
+    // NOTE: the constructor does NOT enter a critical section, because
+    // it might execute before the interrupts are configured
 
-    // the signal must be != 0, but other reserved signals are allowed
-    Q_REQUIRE_INCRIT(300, sig != 0);
+    // the signal must not overlap the reserved signals
+    Q_REQUIRE_LOCAL(300, sig >= Q_USER_SIG);
+
+    // the signal must fit in the dynamic range of QSignal
+    Q_REQUIRE_LOCAL(305, (uint_fast32_t)sig <= 0xFFFFU);
 
     // the tick rate must be in the configured range
-    Q_REQUIRE_INCRIT(310, tickRate < QF_MAX_TICK_RATE);
-    QF_CRIT_EXIT();
+    Q_REQUIRE_LOCAL(310, tickRate < QF_MAX_TICK_RATE);
 
     QEvt_ctor(&me->super, sig); // the superclass' ctor
 
@@ -70,7 +72,9 @@ void QTimeEvt_ctorX(QTimeEvt * const me,
     me->ctr      = 0U;
     me->interval = 0U;
     me->tickRate = (uint8_t)tickRate;
-    me->flags    = QTE_FLAG_WAS_DISARMED; // the first timeout is valid
+    me->flags    = 0U; // not linked
+    me->nPosted  = 0U; // no timeouts posted and not acknowledged
+    me->nStale   = 0U; // no stale timeouts: the first timeout is valid
 }
 
 //............................................................................
@@ -92,10 +96,10 @@ void QTimeEvt_armX(QTimeEvt * const me,
     QTimeEvtCtr const ctr = me->ctr;
 #endif
 
-    uint8_t const tickRate = me->tickRate;
-
     // nTicks must be != 0 for arming a time event
     Q_REQUIRE_INCRIT(440, nTicks != 0U);
+
+    uint8_t const tickRate = me->tickRate;
 
     // the time event must not be already armed
     Q_REQUIRE_INCRIT(450, ctr == 0U);
@@ -109,10 +113,8 @@ void QTimeEvt_armX(QTimeEvt * const me,
     me->ctr = (QTimeEvtCtr)nTicks;
     me->interval = (QTimeEvtCtr)interval;
 
-    // a timeout posted earlier and not acknowledged yet becomes stale
-    if ((me->flags & QTE_FLAG_POSTED) != 0U) {
-        me->flags &= (uint8_t)(~QTE_FLAG_WAS_DISARMED & 0xFFU);
-    }
+    // all timeouts posted earlier and not acknowledged yet become stale
+    me->nStale = me->nPosted;
 
     // is the time event unlinked?
     // NOTE: For the duration of a single clock tick of the specified tick
@@ -179,10 +181,8 @@ bool QTimeEvt_disarm(QTimeEvt * const me) {
         QS_END_PRE()
     }
 
-    // a timeout posted earlier and not acknowledged yet becomes stale
-    if ((me->flags & QTE_FLAG_POSTED) != 0U) {
-        me->flags &= (uint8_t)(~QTE_FLAG_WAS_DISARMED & 0xFFU);
-    }
+    // all timeouts posted earlier and not acknowledged yet become stale
+    me->nStale = me->nPosted;
 
     QF_CRIT_EXIT();
 
@@ -218,10 +218,8 @@ bool QTimeEvt_rearm(QTimeEvt * const me, uint32_t const nTicks) {
 
     me->ctr = (QTimeEvtCtr)nTicks;
 
-    // a timeout posted earlier and not acknowledged yet becomes stale
-    if ((me->flags & QTE_FLAG_POSTED) != 0U) {
-        me->flags &= (uint8_t)(~QTE_FLAG_WAS_DISARMED & 0xFFU);
-    }
+    // all timeouts posted earlier and not acknowledged yet become stale
+    me->nStale = me->nPosted;
 
     // was the time evt not running?
     bool wasArmed = false;
@@ -272,13 +270,20 @@ bool QTimeEvt_wasDisarmed(QTimeEvt * const me) {
     QF_CRIT_STAT
     QF_CRIT_ENTRY();
 
-    // is the timeout being processed valid (not stale)?
-    bool const wasDisarmed = (me->flags & QTE_FLAG_WAS_DISARMED) != 0U;
+    // the stale timeouts are always the oldest of the posted timeouts
+    Q_ASSERT_INCRIT(710, me->nStale <= me->nPosted);
 
-    // acknowledge the timeout (SIDE EFFECT!): the next timeout is valid,
-    // unless the time event is armed, rearmed, or disarmed before it arrives
-    me->flags |= QTE_FLAG_WAS_DISARMED;
-    me->flags &= (uint8_t)(~QTE_FLAG_POSTED & 0xFFU);
+    // is the timeout being processed (the oldest one) valid (not stale)?
+    bool const wasDisarmed = (me->nStale == 0U);
+
+    // acknowledge the timeout (SIDE EFFECT!): one less timeout is posted
+    // and, if it was stale, one less timeout is stale
+    if (me->nStale != 0U) {
+        --me->nStale;
+    }
+    if (me->nPosted != 0U) {
+        --me->nPosted;
+    }
 
     QF_CRIT_EXIT();
 
@@ -304,6 +309,13 @@ void QTimeEvt_tick_(
     QTimeEvt *prev = &QTimeEvt_timeEvtHead_[tickRate];
     ++prev->ctr;
 
+    // detach the list of the time events armed before this tick (the
+    // "freshly armed" list). The time events armed while this tick is being
+    // processed (by ISRs or by preempting AOs) are linked into the new
+    // "freshly armed" list and wait for the next tick.
+    QTimeEvt *fresh = (QTimeEvt *)prev->act;
+    prev->act = (void *)0;
+
     QS_BEGIN_PRE(QS_QF_TICK, 0U)
         QS_TEC_PRE(prev->ctr);   // tick ctr
         QS_U8_PRE(tickRate);     // tick rate
@@ -314,14 +326,14 @@ void QTimeEvt_tick_(
         QTimeEvt *te = prev->next; // advance down the time evt. list
 
         if (te == (QTimeEvt *)0) { // end of the list?
-            // set 'te' to the newly-armed linked list
-            te = (QTimeEvt *)QTimeEvt_timeEvtHead_[tickRate].act;
-            if (te == (void *)0) { // no newly-armed time events?
+            // set 'te' to the list detached at the beginning of this tick
+            te = fresh;
+            if (te == (QTimeEvt *)0) { // nothing (more) to append?
                 break; // terminate the loop
             }
+            fresh = (QTimeEvt *)0; // append only once per tick
 
             prev->next = te;
-            QTimeEvt_timeEvtHead_[tickRate].act = (void *)0;
         }
 
         QTimeEvtCtr ctr = te->ctr; // get member into temporary
@@ -439,7 +451,11 @@ QTimeEvt * QTimeEvt_expire_(QTimeEvt * const me,
     }
 
     // the timeout is posted (by the caller), but not acknowledged yet
-    me->flags |= QTE_FLAG_POSTED;
+    // NOTE: the counter saturates, which matters only for applications
+    // that never acknowledge timeouts with QTimeEvt_wasDisarmed()
+    if (me->nPosted < 0xFFU) {
+        ++me->nPosted;
+    }
 
     QS_BEGIN_PRE(QS_QF_TIMEEVT_POST, act->prio)
         QS_TIME_PRE();            // timestamp

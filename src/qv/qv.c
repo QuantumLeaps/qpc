@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -179,10 +179,10 @@ void QActive_start(QActive * const me,
     QF_CRIT_ENTRY();
 
     // the VPTR for this AO must be valid
-    Q_REQUIRE_INCRIT(300, me->super.vptr != (struct QAsmVtable *)0);
+    Q_REQUIRE_INCRIT(900, me->super.vptr != (struct QAsmVtable *)0);
 
     // stack storage must NOT be provided for the AO (QV does not need it)
-    Q_REQUIRE_INCRIT(310, stkSto == (void *)0);
+    Q_REQUIRE_INCRIT(910, stkSto == (void *)0);
 
     QF_CRIT_EXIT();
 

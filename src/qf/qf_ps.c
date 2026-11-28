@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -215,7 +215,8 @@ void QActive_subscribe(QActive const * const me,
     Q_REQUIRE_INCRIT(460, sig >= Q_USER_SIG);
 
     // the subscribed signal must be below the maximum of published signals
-    Q_REQUIRE_INCRIT(480, (QSignal)sig < QActive_maxPubSignal_);
+    Q_REQUIRE_INCRIT(480,
+        (uint_fast32_t)sig < (uint_fast32_t)QActive_maxPubSignal_);
 
     QS_BEGIN_PRE(QS_QF_ACTIVE_SUBSCRIBE, p)
         QS_TIME_PRE();    // timestamp
@@ -249,7 +250,8 @@ void QActive_unsubscribe(QActive const * const me,
     Q_REQUIRE_INCRIT(560, sig >= Q_USER_SIG);
 
     // the unsubscribed signal must be below the maximum of published signals
-    Q_REQUIRE_INCRIT(580, (QSignal)sig < QActive_maxPubSignal_);
+    Q_REQUIRE_INCRIT(580,
+        (uint_fast32_t)sig < (uint_fast32_t)QActive_maxPubSignal_);
 
     QS_BEGIN_PRE(QS_QF_ACTIVE_UNSUBSCRIBE, p)
         QS_TIME_PRE();    // timestamp

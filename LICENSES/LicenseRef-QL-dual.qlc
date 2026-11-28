@@ -1,8 +1,9 @@
 public
 qpc
 2027-12-31
+QP/C Real-Time Event Framework (RTEF)
 
-Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 
                    Q u a n t u m  L e a P s
                    ------------------------
@@ -26,4 +27,4 @@ explicitly for closed-source distribution.
 Quantum Leaps contact information:
 <www.state-machine.com/licensing>
 <info@state-machine.com>
-#D54D2BDC16BC54955E0B8AA33D26359A77D63050
+#4514FC92C5B7148BB8E95F0B79DC7F39859DC5CD

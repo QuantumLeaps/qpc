@@ -27,8 +27,11 @@ int _kill(int pid, int sig) {
     errno = EINVAL;
     return -1;
 }
+void Q_onError(char const * const module, int const id); // error handler
 void _exit (int status) {
     _kill(status, -1);
+    // exit(), abort() (e.g., from std::terminate()) enter the error handler
+    Q_onError("_exit", status);
     while (1) { // do not return
     }
 }

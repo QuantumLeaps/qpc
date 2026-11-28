@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -131,9 +131,11 @@ void QActive_postLIFO_(QActive * const me, QEvt const * const e) {
     // the queue must NOT overflow for the LIFO posting policy.
     Q_REQUIRE_INCRIT(230, nFree != 0U);
 
+#if (QF_MAX_EPOOL > 0U)
     if (e->poolNum_ != 0U) { // is it a mutable event?
         QEvt_refCtr_inc_(e); // increment the reference counter
     }
+#endif // (QF_MAX_EPOOL > 0U)
 
     --nFree; // one free entry just used up
     me->eQueue.nFree = nFree; // update the original
@@ -455,17 +457,25 @@ void QTicker_trig_(QTicker * const me, void const * const sender) {
     QF_CRIT_ENTRY();
 
     QEQueueCtr nTicks = me->super.eQueue.tail; // get member into temporary
+#ifndef Q_UNSAFE
+    QEvt const * const frontEvt = me->super.eQueue.frontEvt.e;
+#endif
 
     if (nTicks == 0U) { // no ticks accumulated yet?
         // when no ticks accumulated, eQueue.frontEvt must be NULL
-        Q_REQUIRE_INCRIT(930, me->super.eQueue.frontEvt.e == (QEvt *)0);
+        Q_REQUIRE_INCRIT(930, frontEvt == (QEvt *)0);
 
         me->super.eQueue.frontEvt.e = &tickEvt; // deliver event directly
         me->super.eQueue.nFree = 0U;
     }
     else { // some tick have accumulated (and were not processed yet)
-        // when some ticks accumulated, eQueue.frontEvt must be &tickEvt
-        Q_REQUIRE_INCRIT(940, me->super.eQueue.frontEvt.e == &tickEvt);
+        // when some ticks accumulated, eQueue.frontEvt must be either
+        // &tickEvt (QTicker not activated yet) or NULL (the kernel has
+        // already taken the tick event with QActive_get_(), but
+        // QTicker_dispatch_() has not cleared the counter yet; the pending
+        // dispatch will process this tick as well, so no signal is needed)
+        Q_REQUIRE_INCRIT(940,
+            (frontEvt == &tickEvt) || (frontEvt == (QEvt *)0));
 
         // the nTicks counter must accept one more count without overflowing
         Q_REQUIRE_INCRIT(950, nTicks < 0xFFU);

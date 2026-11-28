@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -29,9 +29,6 @@
 #ifndef QP_PORT_H_
 #define QP_PORT_H_
 
-#include <stdint.h>     // Exact-width types. WG14/N843 C99 Standard
-#include <stdbool.h>    // Boolean type.      WG14/N843 C99 Standard
-#include <stddef.h>     // size_t type        ISO/IEC 9899:1990 Standard
 #include "qp_config.h"  // QP configuration from the application
 
 #ifdef __cplusplus
@@ -66,8 +63,6 @@
 // QF_LOG2 not defined -- use the internal LOG2() implementation
 
 // include files -------------------------------------------------------------
-#include "qequeue.h"   // Qube port uses QEQueue event-queue
-#include "qmpool.h"    // Qube port uses QMPool memory-pool
 #include "qp.h"        // QP platform-independent public interface
 
 void Qube_setAO(QActive *ao);
@@ -79,7 +74,6 @@ extern uint_fast8_t QF_intLock_;
 #ifdef QP_IMPL
 
 extern QPSet QF_readySet_;
-extern QPSet QF_readySet_dis;
 
 // Qube scheduler locking (not used)
 #define QF_SCHED_STAT_

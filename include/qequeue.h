@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -26,69 +26,4 @@
 // <www.state-machine.com/licensing>
 // <info@state-machine.com>
 //============================================================================
-#ifndef QEQUEUE_H_
-#define QEQUEUE_H_
-
-#ifndef QF_EQUEUE_CTR_SIZE
-    #define QF_EQUEUE_CTR_SIZE 1U
-#endif
-
-#if (QF_EQUEUE_CTR_SIZE == 1U)
-    typedef uint8_t QEQueueCtr;
-#elif (QF_EQUEUE_CTR_SIZE == 2U)
-    typedef uint16_t QEQueueCtr;
-#else
-    #error QF_EQUEUE_CTR_SIZE defined incorrectly, expected 1U or 2U
-#endif
-
-// forward declarations (NOTE must be consistent with "qp.h")
-struct QEvt;
-typedef struct {
-    struct QEvt const *e;
-} QEvtPtr;
-
-//============================================================================
-//! @class QEQueue
-typedef struct QEQueue {
-    QEvtPtr frontEvt;       //!< @private @memberof QEQueue
-    QEvtPtr *ring;          //!< @private @memberof QEQueue
-    QEQueueCtr end;         //!< @private @memberof QEQueue
-    QEQueueCtr head;        //!< @private @memberof QEQueue
-    QEQueueCtr tail;        //!< @private @memberof QEQueue
-    QEQueueCtr nFree;       //!< @private @memberof QEQueue
-    QEQueueCtr nMin;        //!< @private @memberof QEQueue
-} QEQueue;
-
-//! @public @memberof QEQueue
-void QEQueue_init(QEQueue * const me,
-    QEvtPtr * const qSto,
-    uint_fast16_t const qLen);
-
-//! @public @memberof QEQueue
-bool QEQueue_post(QEQueue * const me,
-    struct QEvt const * const e,
-    uint_fast16_t const margin,
-    uint_fast8_t const qsId);
-
-//! @public @memberof QEQueue
-void QEQueue_postLIFO(QEQueue * const me,
-    struct QEvt const * const e,
-    uint_fast8_t const qsId);
-
-//! @public @memberof QEQueue
-struct QEvt const * QEQueue_get(QEQueue * const me,
-    uint_fast8_t const qsId);
-
-//! @public @memberof QEQueue
-uint16_t QEQueue_getFree(QEQueue const * const me);
-
-//! @public @memberof QEQueue
-uint16_t QEQueue_getUse(QEQueue const * const me);
-
-//! @public @memberof QEQueue
-uint16_t QEQueue_getMin(QEQueue const * const me);
-
-//! @public @memberof QEQueue
-bool QEQueue_isEmpty(QEQueue const * const me);
-
-#endif // QEQUEUE_H_
+#include "qp.h" // DEPRECATED: QEQueue is declared in "qp.h"; this header will be removed

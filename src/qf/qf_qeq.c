@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -266,8 +266,8 @@ void QEQueue_init(QEQueue * const me,
     // NOTE: with qLen == 0 the head/tail members are NOT initialized,
     // because QTicker reuses them (see QTicker_ctor()/QTicker_init_())
     if (qLen > 0U) { // queue buffer storage provided?
-        me->head = 0U; // head index: for removing events
-        me->tail = 0U; // tail index: for inserting events
+        me->head = 0U; // head index: for inserting events (FIFO)
+        me->tail = 0U; // tail index: for removing events
     }
     me->nFree    = (QEQueueCtr)(qLen + 1U); // +1 for frontEvt
     me->nMin     = me->nFree; // minimum so far

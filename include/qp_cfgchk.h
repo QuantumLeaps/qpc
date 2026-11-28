@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -177,26 +177,18 @@
     #define QP_CFGCHK_E_ 4
 #endif
 
-// QF_EQUEUE_CTR_SIZE (default must match "qequeue.h")
-#ifndef QF_EQUEUE_CTR_SIZE
+// QF_EQUEUE_CTR_SIZE (1U or 2U, validated above)
+#if (QF_EQUEUE_CTR_SIZE == 1U)
     #define QP_CFGCHK_Q_ 1
-#elif (QF_EQUEUE_CTR_SIZE == 1U)
-    #define QP_CFGCHK_Q_ 1
-#elif (QF_EQUEUE_CTR_SIZE == 2U)
-    #define QP_CFGCHK_Q_ 2
 #else
-    #error QF_EQUEUE_CTR_SIZE defined incorrectly, expected 1U or 2U
+    #define QP_CFGCHK_Q_ 2
 #endif
 
-// QF_MPOOL_CTR_SIZE (default must match "qmpool.h")
-#ifndef QF_MPOOL_CTR_SIZE
-    #define QP_CFGCHK_M_ 2
-#elif (QF_MPOOL_CTR_SIZE == 1U)
+// QF_MPOOL_CTR_SIZE (1U or 2U, validated above)
+#if (QF_MPOOL_CTR_SIZE == 1U)
     #define QP_CFGCHK_M_ 1
-#elif (QF_MPOOL_CTR_SIZE == 2U)
-    #define QP_CFGCHK_M_ 2
 #else
-    #error QF_MPOOL_CTR_SIZE defined incorrectly, expected 1U or 2U
+    #define QP_CFGCHK_M_ 2
 #endif
 
 // Q_SPY with QS_TIME_SIZE and QS_CTR_SIZE (defaults must match "qs.h")

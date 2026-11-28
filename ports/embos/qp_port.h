@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -29,9 +29,6 @@
 #ifndef QP_PORT_H_
 #define QP_PORT_H_
 
-#include <stdint.h>     // Exact-width types. WG14/N843 C99 Standard
-#include <stdbool.h>    // Boolean type.      WG14/N843 C99 Standard
-#include <stddef.h>     // size_t type        ISO/IEC 9899:1990 Standard
 #include "qp_config.h"  // QP configuration from the application
 
 #ifdef __cplusplus
@@ -66,8 +63,6 @@
 // include files -------------------------------------------------------------
 #include "RTOS.h"      // embOS API
 
-#include "qequeue.h"   // QP event queue (for deferring events)
-#include "qmpool.h"    // QP memory pool (for event pools)
 #include "qp.h"        // QP platform-independent public interface
 
 enum EmbOS_TaskAttrs {

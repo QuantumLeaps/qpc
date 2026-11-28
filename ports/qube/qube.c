@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -46,7 +46,6 @@ Q_DEFINE_THIS_MODULE("qube")
 
 // Global objects ==========================================================
 QPSet QF_readySet_;
-QPSet QF_readySet_dis;
 uint_fast8_t QF_intLock_;
 
 //............................................................................

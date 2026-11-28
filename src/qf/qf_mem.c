@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -51,6 +51,10 @@ void QMPool_init(QMPool * const me,
 
     // the pool storage must be provided
     Q_REQUIRE_INCRIT(100, poolSto != (void *)0);
+
+    // the pool storage must be aligned for the links to free blocks
+    Q_REQUIRE_INCRIT(103,
+        ((uintptr_t)poolSto & (uintptr_t)(sizeof(void *) - 1U)) == 0U);
 
     // the block size must fit in QMPoolSize after rounding up to
     // a multiple of sizeof(void *)
@@ -131,7 +135,7 @@ void * QMPool_get(QMPool * const me,
     QMPoolCtr nFree = me->nFree;    // get member into temporary
 
     // have more free blocks than the requested margin?
-    if (nFree > (QMPoolCtr)margin) {
+    if ((uint_fast16_t)nFree > margin) {
         // the free block pointer must be valid
         Q_ASSERT_INCRIT(330, pfb != (void * *)0);
 

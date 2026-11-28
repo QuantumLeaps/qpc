@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -45,6 +45,9 @@ char const QP_versionStr[24] = "QP/C " QP_VERSION_STR;
 //----------------------------------------------------------------------------
 //! @public @memberof QEvt
 void QEvt_ctor(QEvt * const me, enum_t const sig) {
+    // the signal must fit in the dynamic range of QSignal
+    Q_REQUIRE_LOCAL(100, (uint_fast32_t)sig <= 0xFFFFU);
+
     me->sig      = (QSignal)sig;
     me->poolNum_ = 0x00U; // not a pool event
     me->refCtr_  = 0xE0U; // use as an "event marker"

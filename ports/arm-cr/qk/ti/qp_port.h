@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -29,9 +29,6 @@
 #ifndef QP_PORT_H_
 #define QP_PORT_H_
 
-#include <stdint.h>     // Exact-width types. WG14/N843 C99 Standard
-#include <stdbool.h>    // Boolean type.      WG14/N843 C99 Standard
-#include <stddef.h>     // size_t type        ISO/IEC 9899:1990 Standard
 #include "qp_config.h"  // QP configuration from the application
 
 #ifdef __cplusplus
@@ -85,58 +82,20 @@
 // Check if the code executes in the ISR context
 #define QK_ISR_CONTEXT_() (QK_priv_.intNest != 0U)
 
-// QK-specific Interrupt Request handler BEGIN
-#define QK_IRQ_BEGIN(name_)              \
-    void name_(void);                    \
-    __asm(" .def " #name_ "\n"           \
-    " .arm\n"                            \
-    " .align 4\n"                        \
-    " .armfunc " #name_ "\n"             \
-    #name_":\n"                          \
-    " SUB LR, LR, #4\n"                  \
-    " SRSDB #31!\n"                      \
-    " CPS #31\n"                         \
-    " PUSH {R0-R3, R12}\n"               \
-    " .if __TI_VFPV3D16_SUPPORT__ = 1\n" \
-    " FMRX R12, FPSCR\n"                 \
-    " STMFD SP!, {R12}\n"                \
-    " FMRX R12, FPEXC\n"                 \
-    " STMFD SP!, {R12}\n"                \
-    " FSTMDBD SP!, {D0-D7}\n"            \
-    " .endif\n"                          \
-    " AND R3, SP, #4\n"                  \
-    " SUB SP, SP, R3\n"                  \
-    " PUSH {R3, LR}\n"                   \
-    " BLX " #name_ "_isr\n"              \
-    " POP {R3, LR}\n"                    \
-    " ADD SP, SP, R3\n"                  \
-    " .if __TI_VFPV3D16_SUPPORT__ = 1\n" \
-    " FLDMIAD SP!, {D0-D7}\n"            \
-    " LDMFD SP!, {R12}\n"                \
-    " FMXR FPEXC, R12 \n"                \
-    " LDMFD SP!, {R12} \n"               \
-    " FMXR FPSCR, R12\n"                 \
-    " .endif\n"                          \
-    " POP {R0-R3, R12}\n"                \
-    " RFEIA SP!\n");                     \
-    void name_ ## _isr(void) {           \
-    ++QK_priv_.intNest; {
+// QK-specific port initialization (clears SCTLR.VE), see NOTE4
+#define QK_INIT()   QK_init()
 
-// QK-specific Interrupt Request handler END
-#define QK_IRQ_END()              \
-    } --QK_priv_.intNest;         \
-    if (QK_priv_.intNest == 0U) { \
-        if (QK_sched_() != 0U) {  \
-            QK_activate_();       \
-        }                         \
-    }                             \
-}
+// Deprecated QK ISR macros, see NOTE5
+#define QK_IRQ_BEGIN(name_) void name_(void); void name_(void) {
+#define QK_IRQ_END()        }
 
 // include files -------------------------------------------------------------
-#include "qequeue.h"   // QK kernel uses the native QP event queue
-#include "qmpool.h"    // QK kernel uses the native QP memory pool
 #include "qp.h"        // QP framework
 #include "qk.h"        // QK kernel
+
+// prototypes of the QK port functions (qk_port.c)
+void QK_init(void);
+void QF_IRQ_Handler(void); // IRQ exception handler (dispatcher), NOTE4
 
 //============================================================================
 // NOTE2:
@@ -150,6 +109,21 @@
 // which again never disables the FIQ-type interrupts. This policy allows
 // for nesting critical sections, which is necessary inside IRQ-type
 // interrupts that run with interrupts (IRQ) disabled.
+//
+// NOTE4:
+// All IRQ-type interrupts are "kernel-aware" and go through the IRQ
+// dispatcher QF_IRQ_Handler() (qk_port.c), which must be the target of the
+// IRQ exception vector at address 0x18 ("B QF_IRQ_Handler" in the HALCoGen
+// file sys_intvecs.asm). QK_init() clears SCTLR.VE ("IRQ offset via VIC"),
+// so that the IRQ goes through that vector, and checks the vector. The
+// application ISRs are plain C functions (no "interrupt" keyword), registered
+// in the VIM RAM, which run with IRQ disabled.
+//
+// NOTE5:
+// The ISR macros QK_IRQ_BEGIN()/QK_IRQ_END() are no longer needed and
+// are provided only for compatibility with existing application code.
+// They now define a plain C function. New code should define the ISRs as
+// plain C functions.
 //
 
 #endif // QP_PORT_H_

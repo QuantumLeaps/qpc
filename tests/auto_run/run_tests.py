@@ -1,7 +1,7 @@
 #=============================================================================
 # Test code for SafeQP/C, SafeQP/C++, QP/C, and QP/C++
 #
-# Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+# Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 #
 #                    Q u a n t u m  L e a P s
 #                    ------------------------
@@ -104,11 +104,12 @@ import sys, os, re, glob, shutil, subprocess, functools
 print = functools.partial(print, flush=True)
 
 # infrastructure test: exactly these test cases fail by design
-QUTEST_CHECK = ['Tests     : 25', 'FAILED    : 4 [ 1 3 4 5 ]']
+QUTEST_CHECK = ['Tests     : 35', 'FAILED    : 4 [ 1 3 4 5 ]']
 
 UNIT_TESTS = ['TUN_QP_qep_hsm', 'TUN_QP_qep_msm', 'TUN_QP_qf_act',
     'TUN_QP_qf_actq8', 'TUN_QP_qf_actq16', 'TUN_QP_qf_defer',
-    'TUN_QP_qf_dyn', 'TUN_QP_qf_dyn_raii', 'TUN_QP_qf_mem', 'TUN_QP_qf_ps',
+    'TUN_QP_qf_dyn', 'TUN_QP_qf_dyn_raii', 'TUN_QP_qf_mem', 'TUN_QP_qf_mem8',
+    'TUN_QP_qf_ps',
     'TUN_QP_qf_qact64', 'TUN_QP_qf_qact32', 'TUN_QP_qf_qact16',
     'TUN_QP_qf_qact8', 'TUN_QP_qf_qeq8', 'TUN_QP_qf_qeq16',
     'TUN_QP_qf_qmact', 'TUN_QP_qf_time16', 'TUN_QP_qf_time32',

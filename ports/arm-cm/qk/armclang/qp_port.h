@@ -1,7 +1,7 @@
 //============================================================================
 // QP/C Real-Time Event Framework (RTEF)
 //
-// Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+// Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 //
 //                    Q u a n t u m  L e a P s
 //                    ------------------------
@@ -29,9 +29,6 @@
 #ifndef QP_PORT_H_
 #define QP_PORT_H_
 
-#include <stdint.h>     // Exact-width types. WG14/N843 C99 Standard
-#include <stdbool.h>    // Boolean type.      WG14/N843 C99 Standard
-#include <stddef.h>     // size_t type        ISO/IEC 9899:1990 Standard
 #include "qp_config.h"  // QP configuration from the application
 
 #ifdef __cplusplus
@@ -72,8 +69,6 @@
     // hand-optimized LOG2 in assembly for Cortex-M0/M0+/M1(v6-M, v6S-M)
     #define QF_LOG2(n_) QF_qlog2((uint32_t)(n_))
 
-    // hand-optimized quick LOG2 in assembly
-    uint_fast8_t QF_qlog2(uint32_t x);
 #else // ARMv7-M or higher
     // ARMv7-M or higher provide the CLZ instruction for fast LOG2
     #define QF_LOG2(n_) ((uint_fast8_t)(32 - __builtin_clz((unsigned)(n_))))
@@ -90,13 +85,6 @@
 
 // determination if the code executes in the ISR context
 #define QK_ISR_CONTEXT_()     (QK_get_IPSR() != 0U)
-
-__attribute__((always_inline))
-static inline uint32_t QK_get_IPSR(void) {
-    uint32_t regIPSR;
-    __asm volatile ("mrs %0,ipsr" : "=r" (regIPSR));
-    return regIPSR;
-}
 
 // QK ISR entry and exit
 #define QK_ISR_ENTRY() ((void)0)
@@ -127,14 +115,24 @@ static inline uint32_t QK_get_IPSR(void) {
 #ifdef __ARM_FP         //--------- if VFP available...
 // When the FPU is configured, clear the FPCA bit in the CONTROL register
 // to prevent wasting the stack space for the FPU context.
-#define QK_START()     __asm volatile ("msr CONTROL,%0" :: "r" (0) : )
+#define QK_START()     __asm volatile ("msr CONTROL,%0" :: "r" (0) : "memory")
 #endif
 
 // include files -------------------------------------------------------------
-#include "qequeue.h"   // QK kernel uses the native QP event queue
-#include "qmpool.h"    // QK kernel uses the native QP memory pool
 #include "qp.h"        // QP framework
 #include "qk.h"        // QK kernel
+
+#if (__ARM_ARCH == 6) // ARMv6-M?
+    // hand-optimized quick LOG2 in assembly
+    uint_fast8_t QF_qlog2(uint32_t x);
+#endif // ARMv6-M
+
+__attribute__((always_inline))
+static inline uint32_t QK_get_IPSR(void) {
+    uint32_t regIPSR;
+    __asm volatile ("mrs %0,ipsr" : "=r" (regIPSR));
+    return regIPSR;
+}
 
 // prototypes
 void QF_int_disable_(void);
@@ -149,12 +147,10 @@ void QK_thread_ret(void);
 // NOTE1:
 // The critical section policy does not use the "saving and restoring"
 // interrupt status policy (macro QF_CRIT_STAT is defined to nothing).
-// However, this the QF critical sections might still be able to nest,
-// depending on the implementation of the QF_crit_entry_()/QF_crit_exit_()
-// functions. They are defined as "weak" in the qv_port.c module,
-// so the application can provide a different implementation.
-// Please see the definitions of the interrupt and critical-section
-// functions in the qv_port.c module for details.
+// The QF critical sections must NOT nest. The functions
+// QF_int_disable_()/QF_int_enable_() and QF_crit_entry_()/QF_crit_exit_(),
+// defined in the qk_port.c module, check this at run time (error ids
+// 100, 101, 110, 111) and must not be replaced by the application.
 //
 // NOTE2:
 // On Cortex-M0/M0+/M1 (architecture ARMv6-M, ARMv6S-M), the interrupt
