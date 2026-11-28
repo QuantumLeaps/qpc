@@ -3,8 +3,7 @@ Quantum Leaps Commercial License Notice
 
 This software is licensed under the terms of the Quantum Leaps commercial
 license agreement. This notice is a summary of that license, not a
-substitute for it; the signed agreement governs in case of conflict.
-Contact Quantum Leaps for licensing options.
+substitute for it. Contact Quantum Leaps for licensing options.
 
 For software that is also available under an open-source license (for
 example, SPDX-License-Identifier: GPL-3.0-or-later OR
@@ -14,11 +13,12 @@ software under the commercial license uses it under the terms of the
 license agreement, not under the terms of the open-source license.
 
 Software licensed under this identifier is licensed to a specific, named
-licensee. Where the licensed source files carry a licensee attribution
-notice (licensee name, contact URL, and license number), that attribution
-is a material term of the license; removing, obscuring, or altering it is
-a material breach and may be treated as evidence of unauthorized use or
-distribution.
+licensee, identified by the QP License Certificate (.qlc file) delivered
+with the software, which states the licensee name, the license number,
+the licensed product, and the end of the support term. The QP License
+Certificate is a material term of the license; removing, obscuring, or
+altering it is a material breach and may be treated as evidence of
+unauthorized use or distribution.
 
 RESTRICTIONS
 Unless otherwise agreed in writing with Quantum Leaps, the licensee may

@@ -1,7 +1,7 @@
 #=============================================================================
 # Test code for SafeQP/C, SafeQP/C++, QP/C, and QP/C++
 #
-# Copyright (C) 2005-2026 Quantum Leaps, LLC. All rights reserved.
+# Copyright (C) 2005 Quantum Leaps, LLC. All rights reserved.
 #
 #                    Q u a n t u m  L e a P s
 #                    ------------------------
