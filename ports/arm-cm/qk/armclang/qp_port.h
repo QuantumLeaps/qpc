@@ -115,7 +115,10 @@
 #ifdef __ARM_FP         //--------- if VFP available...
 // When the FPU is configured, clear the FPCA bit in the CONTROL register
 // to prevent wasting the stack space for the FPU context.
-#define QK_START()     __asm volatile ("msr CONTROL,%0" :: "r" (0) : "memory")
+// The ISB makes the new CONTROL value effective for the next instruction,
+// as recommended in ARM Application Note 321.
+#define QK_START() \
+    __asm volatile ("msr CONTROL,%0\n isb" :: "r" (0) : "memory")
 #endif
 
 // include files -------------------------------------------------------------

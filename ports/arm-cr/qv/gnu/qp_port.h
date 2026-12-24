@@ -53,18 +53,18 @@
 // QF interrupt disable/enable, see NOTE2
 #ifdef __thumb__  // THUMB mode?
 
-    #define QF_INT_DISABLE()    __asm volatile ("cpsid i")
-    #define QF_INT_ENABLE()     __asm volatile ("cpsie i")
-    #define QF_INT_ENABLE_ALL() __asm volatile ("cpsie if")
+    #define QF_INT_DISABLE()    __asm volatile ("cpsid i" ::: "memory")
+    #define QF_INT_ENABLE()     __asm volatile ("cpsie i" ::: "memory")
+    #define QF_INT_ENABLE_ALL() __asm volatile ("cpsie if" ::: "memory")
 
 #elif (defined __arm__) // ARM mode?
 
     #define QF_INT_DISABLE()   \
-        __asm volatile ("MSR cpsr_c,#(0x1F | 0x80)" ::: "cc")
+        __asm volatile ("MSR cpsr_c,#(0x1F | 0x80)" ::: "cc", "memory")
     #define QF_INT_ENABLE() \
-        __asm volatile ("MSR cpsr_c,#(0x1F)" ::: "cc")
+        __asm volatile ("MSR cpsr_c,#(0x1F)" ::: "cc", "memory")
     #define QF_INT_ENABLE_ALL() \
-        __asm volatile ("MSR cpsr_c,#(0x1F)" ::: "cc")
+        __asm volatile ("MSR cpsr_c,#(0x1F)" ::: "cc", "memory")
 #else
     #error Incorrect CPU mode. Must be either __arm__ or __thumb__.
 #endif
@@ -80,14 +80,15 @@
 } while (false)
 
 #define QF_CRIT_EXIT() \
-    __asm volatile ("MSR cpsr_c,%0" :: "r" (cpsr_) : "cc")
+    __asm volatile ("MSR cpsr_c,%0" :: "r" (cpsr_) : "cc", "memory")
 
 #define QF_CRIT_EST()          QF_INT_DISABLE()
-#define QF_CRIT_EXIT_NOP()     __asm volatile ("ISB")
+#define QF_CRIT_EXIT_NOP()     __asm volatile ("ISB" ::: "memory")
 
-// macro to put the CPU to sleep inside QV_onIdle()
+// macro to put the CPU to sleep inside QV_onIdle(), see NOTE5
 #define QV_CPU_SLEEP() do { \
-    __asm volatile ("WFI"); \
+    __asm volatile ("DSB" ::: "memory"); \
+    __asm volatile ("WFI" ::: "memory"); \
     QF_INT_ENABLE(); \
 } while (false)
 
@@ -114,6 +115,8 @@ void QF_IRQ_Handler(void); // IRQ exception handler (dispatcher), NOTE4
 // which again never disables the FIQ-type interrupts. This policy allows
 // for nesting critical sections, which is necessary inside IRQ-type
 // interrupts that run with interrupts (IRQ) disabled.
+// The "memory" clobber keeps the compiler from moving memory accesses out of
+// the critical section (it is a COMPILER BARRIER only, no instruction).
 //
 // NOTE4:
 // All IRQ-type interrupts are "kernel-aware" and go through the IRQ
@@ -123,6 +126,12 @@ void QF_IRQ_Handler(void); // IRQ exception handler (dispatcher), NOTE4
 // so that the IRQ goes through that vector, and checks the vector. The
 // application ISRs are plain C functions (no "interrupt" keyword), registered
 // in the VIM RAM, which run with IRQ disabled.
+//
+// NOTE5:
+// QV_CPU_SLEEP() is called with interrupts disabled. The DSB instruction
+// completes all outstanding memory accesses before the CPU goes to sleep.
+// An interrupt that arrives before or during the DSB stays pending, and WFI
+// then returns immediately, so no wake-up is lost.
 //
 
 #endif // QP_PORT_H_

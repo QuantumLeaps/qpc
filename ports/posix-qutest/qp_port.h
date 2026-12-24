@@ -45,64 +45,61 @@
     #define Q_ASSERT_STATIC(expr_)  _Static_assert((expr_), "QP static assert")
 #endif
 
-// uC-OS2 event queue and thread types
-#define QACTIVE_EQUEUE_TYPE     OS_EVENT *
-#define QACTIVE_THREAD_TYPE     uint32_t
+// QActive event queue type
+#define QACTIVE_EQUEUE_TYPE  QEQueue
+// QACTIVE_OS_OBJ_TYPE  not used in this port
+// QACTIVE_THREAD_TYPE  not used in this port
+
+// QF critical section (save-and-restore form; checks and error ids as in ARM Cortex-M)
+#define QF_CRIT_STAT         QCritStatus critStat_;
+#define QF_CRIT_ENTRY()      (critStat_ = QF_critEntry())
+#define QF_CRIT_EXIT()       (QF_critExit(critStat_))
+#define QF_CRIT_EST()        ((void)QF_critEntry())
+
+// QF "interrupt disabling/enabling" (checks and error ids as in ARM Cortex-M ports)
+#define QF_INT_DISABLE()     (QF_intDisable())
+#define QF_INT_ENABLE()      (QF_intEnable())
+
+// QF_LOG2 not defined -- use the internal LOG2() implementation
 
 // include files -------------------------------------------------------------
-#include "ucos_ii.h"   // uC-OS2 API, port and compile-time configuration
-
 #include "qp.h"        // QP platform-independent public interface
 
-// uC-OS2 critical section, NOTE1
-#if (OS_CRITICAL_METHOD == 1U)
-    #define QF_CRIT_STAT
-    #define QF_CRIT_ENTRY()  OS_ENTER_CRITICAL()
-    #define QF_CRIT_EXIT()   OS_EXIT_CRITICAL()
-    #define QF_CRIT_EST()    OS_ENTER_CRITICAL()
-#elif (OS_CRITICAL_METHOD == 3U)
-    #define QF_CRIT_STAT     OS_CPU_SR cpu_sr;
-    #define QF_CRIT_ENTRY()  OS_ENTER_CRITICAL()
-    #define QF_CRIT_EXIT()   OS_EXIT_CRITICAL()
-    #define QF_CRIT_EST()    do { \
-        OS_CPU_SR cpu_sr;         \
-        OS_ENTER_CRITICAL();      \
-        (void)cpu_sr;             \
-    } while (false)
-#else
-    #error Unsupported uC-OS2 critical section type
-#endif // OS_CRITICAL_METHOD
-
-
-enum UCOS2_TaskAttrs {
-    TASK_NAME_ATTR
-};
+typedef uint_fast8_t QCritStatus;
+void QF_intDisable(void);
+void QF_intEnable(void);
+QCritStatus QF_critEntry(void);
+void QF_critExit(QCritStatus critStat);
 
 //============================================================================
 // interface used only inside QF implementation, but not in applications
+
 #ifdef QP_IMPL
 
-// uC-OS2-specific scheduler locking, see NOTE2
-#define QF_SCHED_STAT_
-#define QF_SCHED_LOCK_(dummy) do { \
-    if (OSIntNesting == 0U) {      \
-        OSSchedLock();             \
-    }                              \
-} while (false)
+// QUTest scheduler locking
+#define QF_SCHED_STAT_ QSchedStatus lockStat_;
+#define QF_SCHED_LOCK_(ceil_) (lockStat_ = QF_schedLock((ceil_)))
+#define QF_SCHED_UNLOCK_()    (QF_schedUnlock(lockStat_))
 
-#define QF_SCHED_UNLOCK_() do { \
-    if (OSIntNesting == 0U) {   \
-        OSSchedUnlock();        \
-    }                           \
-} while (false)
+typedef uint_fast8_t QSchedStatus;
+QSchedStatus QF_schedLock(uint_fast8_t const ceiling);
+void QF_schedUnlock(QSchedStatus const prevCeil);
+
+// native QEQueue operations
+#define QACTIVE_EQUEUE_WAIT_(me_) ((void)0)
+
+// QUTest stub scheduler: mark the AO as ready to run (see qf_stub.c)
+void QF_readySetInsert_(uint_fast8_t const prio);
+#define QACTIVE_EQUEUE_SIGNAL_(me_) \
+    (QF_readySetInsert_((uint_fast8_t)(me_)->prio))
 
 // QMPool operations
 #define QF_EPOOL_TYPE_  QMPool
 #define QF_EPOOL_INIT_(p_, poolSto_, poolSize_, evtSize_) \
-            (QMPool_init(&(p_), (poolSto_), (poolSize_), (evtSize_)))
+    (QMPool_init(&(p_), (poolSto_), (poolSize_), (evtSize_)))
 #define QF_EPOOL_EVENT_SIZE_(p_)  (QMPool_getBlockSize(&(p_)))
 #define QF_EPOOL_GET_(p_, e_, m_, qsId_) \
-            ((e_) = (QEvt *)QMPool_get(&(p_), (m_), (qsId_)))
+    ((e_) = (QEvt *)QMPool_get(&(p_), (m_), (qsId_)))
 #define QF_EPOOL_PUT_(p_, e_, qsId_) (QMPool_put(&(p_), (e_), (qsId_)))
 #define QF_EPOOL_USE_(ePool_)   (QMPool_getUse(ePool_))
 #define QF_EPOOL_FREE_(ePool_)  ((uint16_t)(ePool_)->nFree)
@@ -110,18 +107,4 @@ enum UCOS2_TaskAttrs {
 
 #endif // QP_IMPL
 
-//============================================================================
-// NOTE1:
-// This QP port to uC-OS2 re-uses the exact same critical section mechanism
-// as uC-OS2. The goal is to make this port independent on the CPU or the
-// toolchain by employing only the official uC-OS2 API. That way, all CPU
-// and toolchain dependencies are handled internally by uC-OS2.
-//
-// NOTE2:
-// uC-OS2 provides only global scheduler locking for all thread priorities
-// by means of OSSchedLock() and OSSchedUnlock(). Therefore, locking the
-// scheduler only up to the specified lock priority is not supported.
-//
-
 #endif // QP_PORT_H_
-

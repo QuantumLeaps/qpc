@@ -69,8 +69,9 @@
 #define QF_CRIT_EST()          QF_INT_DISABLE()
 #define QF_CRIT_EXIT_NOP()     __ISB()
 
-// macro to put the CPU to sleep inside QV_onIdle()
+// macro to put the CPU to sleep inside QV_onIdle(), see NOTE5
 #define QV_CPU_SLEEP() do { \
+    __DSB(); \
     __WFI(); \
     QF_INT_ENABLE(); \
 } while (false)
@@ -107,6 +108,12 @@ void QF_IRQ_Handler(void); // IRQ exception handler (dispatcher), NOTE4
 // so that the IRQ goes through that vector, and checks the vector. The
 // application ISRs are plain C functions (no "interrupt" keyword), registered
 // in the VIM RAM, which run with IRQ disabled.
+//
+// NOTE5:
+// QV_CPU_SLEEP() is called with interrupts disabled. The DSB instruction
+// completes all outstanding memory accesses before the CPU goes to sleep.
+// An interrupt that arrives before or during the DSB stays pending, and WFI
+// then returns immediately, so no wake-up is lost.
 //
 
 #endif // QP_PORT_H_

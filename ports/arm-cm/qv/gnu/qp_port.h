@@ -86,17 +86,19 @@
 // QV kernel sleep mode transition
 #ifdef QF_USE_BASEPRI
 
-    // macro to put the CPU to sleep inside QV_onIdle()
+    // macro to put the CPU to sleep inside QV_onIdle(), see NOTE5
     #define QV_CPU_SLEEP() do {                  \
         __asm volatile ("cpsid i" ::: "memory"); \
         QF_INT_ENABLE();                         \
+        __asm volatile ("dsb" ::: "memory");     \
         __asm volatile ("wfi" ::: "memory");     \
         __asm volatile ("cpsie i" ::: "memory"); \
     } while (false)
 
 #else // no BASEPRI (QV uses PRIMASK)
-    // macro to put the CPU to sleep inside QV_onIdle()
+    // macro to put the CPU to sleep inside QV_onIdle(), see NOTE5
     #define QV_CPU_SLEEP() do {             \
+        __asm volatile ("dsb"::: "memory"); \
         __asm volatile ("wfi"::: "memory"); \
         QF_INT_ENABLE();                    \
     } while (false)
@@ -120,7 +122,10 @@ void QV_init(void);
 #ifdef __ARM_FP         //--------- if VFP available...
 // When the FPU is configured, clear the FPCA bit in the CONTROL register
 // to prevent wasting the stack space for the FPU context.
-#define QV_START()     __asm volatile ("msr CONTROL,%0" :: "r" (0) : "memory")
+// The ISB makes the new CONTROL value effective for the next instruction,
+// as recommended in ARM Application Note 321.
+#define QV_START() \
+    __asm volatile ("msr CONTROL,%0\n isb" :: "r" (0) : "memory")
 #endif
 
 // include files -------------------------------------------------------------
@@ -177,6 +182,13 @@ void QF_crit_exit_(void);
 // is intended only for applications and is not used inside the QF port, which
 // remains generic and not dependent on the number of implemented priority bits
 // implemented in the NVIC.
+//
+// NOTE5:
+// QV_CPU_SLEEP() is called with interrupts disabled. The DSB instruction
+// completes all outstanding memory accesses before the CPU goes to sleep,
+// as recommended in ARM Application Note 321. An interrupt that arrives
+// before or during the DSB stays pending (PRIMASK is set) and WFI then
+// returns immediately, so no wake-up is lost.
 
 #endif // QP_PORT_H_
 

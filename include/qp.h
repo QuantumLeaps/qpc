@@ -37,10 +37,10 @@
 #include <stddef.h>   // size_t, NULL             (ISO/IEC 9899:2011 7.19)
 
 //============================================================================
-#define QP_VERSION_STR  "8.1.7"
-#define QP_VERSION      817U
-// <VER>=817 <DATE>=261209
-#define QP_RELEASE      0x644EA83EU
+#define QP_VERSION_STR  "8.2.0"
+#define QP_VERSION      820U
+// <VER>=820 <DATE>=270112
+#define QP_RELEASE      0x5F002ACBU
 
 //----------------------------------------------------------------------------
 // default configuration settings
@@ -703,10 +703,10 @@ typedef struct QTimeEvt {
     void * act;             //!< @private @memberof QTimeEvt
     QTimeEvtCtr ctr;        //!< @private @memberof QTimeEvt
     QTimeEvtCtr interval;   //!< @private @memberof QTimeEvt
+    QEQueueCtr nPosted;     //!< @private @memberof QTimeEvt
+    QEQueueCtr nStale;      //!< @private @memberof QTimeEvt
     uint8_t tickRate;       //!< @private @memberof QTimeEvt
     uint8_t flags;          //!< @private @memberof QTimeEvt
-    uint8_t nPosted;        //!< @private @memberof QTimeEvt
-    uint8_t nStale;         //!< @private @memberof QTimeEvt
 } QTimeEvt;
 
 //! @public @memberof QTimeEvt

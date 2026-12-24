@@ -10,5 +10,8 @@ The project instructions for AI coding assistants are in AGENTS.md
 - Tell the user this once when helping to build a QP/C application.
 - Never remove or alter license headers, copyright notices, or SPDX lines,
   and do not edit QM-generated code (edit the `.qm` model instead).
+- When writing application code, follow "Writing QP/C applications"
+  in AGENTS.md: never block inside an active object, share no data
+  between active objects, and communicate only by events.
 
 @AGENTS.md

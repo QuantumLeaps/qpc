@@ -42,30 +42,52 @@
 # Automated test runner of the SafeQP and QP test suites (Windows, Linux,
 # macOS). The same script serves both languages (C and C++) and both
 # editions (SafeQP and standard QP); it is identical in the safe-qpc,
-# safe-qpcpp, qpc and qpcpp test trees. The edition is taken from the test
-# infrastructure itself (QP_SAFE_EDITION in tests/shared/safe-qp_check.pyi,
-# used by the test scripts): the validation tests (TVA) exist and are run
-# only in the SafeQP edition.
+# safe-qpcpp, qpc and qpcpp test trees.
+#
+# Optional tests: the test trees differ in some tests, which are run only if
+# their directory exists in the test tree:
+#   TVA_QP_dpp_mpu: validation tests (SafeQP only),
+#   TIN_QP_rtos:    tests of the ports to FreeRTOS, ThreadX, and Zephyr
+#                   (standard QP only, because SafeQP has no such ports).
+# At the end, the runner reports for each of them whether it was run or is not
+# present. All other tests must exist.
+#
+# The edition (QP_SAFE_EDITION in tests/shared/safe-qp_check.pyi, used by the
+# test scripts) determines only the results expected from TIN_QP_cfgchk.
 #
 # usage:   python3 run_tests.py host
-#          python3 run_tests.py nucleo-h533re <USB-drive>   (e.g., f:/)
+#          python3 run_tests.py nucleo-h533re <USB-drive> [coverage]
+#                                                    (<USB-drive>: e.g., f:/)
+#
+# Coverage on the board (optional, "coverage"): every unit and integration
+# test (nominal build) is run a second time, built with COVERAGE=1 (see
+# tests/shared/cov). The verdict of a test comes from the first run, which is
+# the same as without this option. The second run must pass as well, and it is
+# written to its own log (<TEST>-<target>-cov.log). This needs more RAM and
+# flash than the tests alone, so it is not possible on every board. Not
+# measured: Q_UNSAFE builds, TUN_QP_qs, TIN_QP_qs, and the validation tests.
+# If the coverage run stops before the first test (e.g., because the program
+# is not complete in the flash, which is checked only in this run), it is
+# repeated once, and the log says so.
 #
 # Evidence: the logs written to this directory (<TEST>-<target>.log, and
-# <TEST>-<target>-unsafe.log for the Q_UNSAFE builds of the integration tests)
-# are the only test evidence. The validation tests (TVA, SafeQP only) run on
-# the board target only (they are built from the Reference Designs for that
-# board). At the start, the runner deletes all logs of the selected target in
-# this directory. Before each test, it deletes the result files (*.log, *.cov,
-# *.impchk, *.gcov; also *.instr, the name of the *.impchk files before 8.1.6)
-# and the build directories (build, build_unsafe) of the test, so that
+# <TEST>-<target>-unsafe.log for the Q_UNSAFE builds of the integration tests,
+# and <TEST>-<target>-cov.log for the coverage on the board) are the only test
+# evidence. The validation tests (TVA, SafeQP only) run on the board target
+# only (they are built from the Reference Designs for that board). At the
+# start, the runner deletes all logs of the selected target in this directory.
+# Before each test, it deletes the result files (*.log, *.cov, *.impchk,
+# *.gcov; also *.instr, the name of the *.impchk files before 8.1.6) and the
+# build directories (build, build_unsafe, build_cov) of the test, so that
 # nothing from an earlier run (e.g., a manual run with other options) can
-# enter the log or the build. After collecting the results into
-# the log, it deletes them again. Tests that are not run by this runner are
-# not touched. The runner stops at the first unexpected result and names the
-# test (its files are kept for inspection).
+# enter the log or the build. After collecting the results into the log, it
+# deletes them again. Tests that are not run by this runner are not touched.
+# The runner stops at the first unexpected result and names the test (its
+# files are kept for inspection).
 #
 # Sections of a log (separated by a line of '#'):
-#   board: the QUTest log.
+#   board: the QUTest log; coverage on the board (-cov.log): the sections of
+#          the host log without the instrumentation-impact report.
 #   host:  1. the QUTest log,
 #          2. the coverage summary of the module under test (<module>.cov),
 #          3. the instrumentation-impact report of the module (<module>.impchk),
@@ -79,10 +101,23 @@
 #
 # Instrumentation impact (host): the verdict of the instrumentation-impact
 # report (<module>.impchk, qimpact) of every host unit and integration test
-# must be PASS. The only accepted FAIL is the documented exception of the
-# module qf_actq (QIMPACT_EXCEPTIONS): its report may fail in exactly the
-# listed functions (the QActiveDummy redirect of QUTest), and in no other.
+# must be PASS (exception: TUN_QP_qs, see below). The only accepted FAIL is
+# the documented exception of the module qf_actq (QIMPACT_EXCEPTIONS): its
+# report may fail in exactly the listed functions (the QActiveDummy redirect
+# of QUTest), and in no other.
 # Any other verdict (FAIL, REVIEW, ERROR) stops the run like a failing test.
+#
+# The unit test of QS (TUN_QP_qs) has no such report, because QS exists only in
+# the Spy and QUTest builds.
+#
+# Channel test (board only): TIN_QP_qs checks the QS-TX and QS-RX channel of the
+# board under overload.
+#
+# RTOS ports (board only): TIN_QP_rtos has its own runner (run_rtos.py), because
+# its tests check themselves in the Target and use QSPY only for the output. The
+# logs (also *-fault.log, the check of the tests with a seeded fault) are
+# written to this directory. Zephyr is not part of QP. If it is not installed,
+# its tests are reported as SKIPPED.
 #
 # Build test (host only): TIN_QP_cfgchk verifies the link-time configuration
 # check (qp_cfgchk.h/.hpp). Each test case is one target of the test's
@@ -95,16 +130,17 @@
 # of each case are also printed on the console).
 #
 # At the end, the runner reports the object-pointer size(s) reported by the
-# Target in the QUTest summary of every log ("Obj-Ptr=NN-bit"); the log of the
-# build test is not included (its image is not executed).
+# Target in the QUTest summary of every log ("Obj-Ptr=NN-bit"); the logs of
+# the build test (its image is not executed) and of the RTOS ports (no QUTest)
+# are not included.
 
-import sys, os, re, glob, shutil, subprocess, functools
+import sys, os, re, glob, shutil, subprocess, functools, runpy
 
 # flush every line, so the runner's messages stay in order with make's output
 print = functools.partial(print, flush=True)
 
 # infrastructure test: exactly these test cases fail by design
-QUTEST_CHECK = ['Tests     : 35', 'FAILED    : 4 [ 1 3 4 5 ]']
+QUTEST_CHECK = ['Tests     : 40', 'FAILED    : 4 [ 1 3 4 5 ]']
 
 UNIT_TESTS = ['TUN_QP_qep_hsm', 'TUN_QP_qep_msm', 'TUN_QP_qf_act',
     'TUN_QP_qf_actq8', 'TUN_QP_qf_actq16', 'TUN_QP_qf_defer',
@@ -113,7 +149,15 @@ UNIT_TESTS = ['TUN_QP_qep_hsm', 'TUN_QP_qep_msm', 'TUN_QP_qf_act',
     'TUN_QP_qf_qact64', 'TUN_QP_qf_qact32', 'TUN_QP_qf_qact16',
     'TUN_QP_qf_qact8', 'TUN_QP_qf_qeq8', 'TUN_QP_qf_qeq16',
     'TUN_QP_qf_qmact', 'TUN_QP_qf_time16', 'TUN_QP_qf_time32',
-    'TUN_QP_qv', 'TUN_QP_qk']
+    'TUN_QP_qv', 'TUN_QP_qk', 'TUN_QP_qs']
+
+# host tests without an instrumentation-impact report: QS exists only in the
+# Spy and QUTest builds, so there is no production build to compare with
+NO_IMPACT_TESTS = ['TUN_QP_qs']
+
+# unit tests without coverage on the board: QS is not instrumented there,
+# because it transmits the coverage data
+NO_COVERAGE_TESTS = ['TUN_QP_qs']
 
 INTEGRATION_TESTS = [('TIN_QP_ps', 'test_8'), ('TIN_QP_ps', 'test_16'),
     ('TIN_QP_ps', 'test_32'), ('TIN_QP_ps', 'test_64'),
@@ -124,6 +168,11 @@ INTEGRATION_TESTS = [('TIN_QP_ps', 'test_8'), ('TIN_QP_ps', 'test_16'),
     ('TIN_QP_sm', 'test_hsm'), ('TIN_QP_sm', 'test_msm'),
     ('TIN_QP_qk', 'test_std'), ('TIN_QP_qv', 'test_std')]
 
+# test of the QS-TX and QS-RX channel under overload (board only)
+CHANNEL_TESTS = [('TIN_QP_qs', 'test_overload')]
+
+# optional tests (board only), run only if their directory exists
+RTOS_TEST = 'TIN_QP_rtos'
 VALIDATION_TESTS = [('TVA_QP_dpp_mpu', 'test_qk_mpu_on'),
     ('TVA_QP_dpp_mpu', 'test_qk_mpu_off'), ('TVA_QP_dpp_mpu', 'test_qv_mpu_on'),
     ('TVA_QP_dpp_mpu', 'test_qv_mpu_off')]
@@ -191,13 +240,16 @@ def impact_ok(d):
 def main():
     args = sys.argv[1:]
     if not args or args[0] not in ('host', 'nucleo-h533re'):
-        print('usage: run_tests.py host | nucleo-h533re <USB-drive>')
+        print('usage: run_tests.py host | '
+              'nucleo-h533re <USB-drive> [coverage]')
         sys.exit(1)
     trg = args[0]
     flash = []
+    coverage = args[2:] == ['coverage'] # coverage on the board
     if trg != 'host':
-        if len(args) < 2:
-            print('usage: run_tests.py nucleo-h533re <USB-drive>  (e.g., f:/)')
+        if len(args) < 2 or (args[2:] and not coverage):
+            print('usage: run_tests.py nucleo-h533re <USB-drive> [coverage]  '
+                  '(e.g., f:/)')
             sys.exit(1)
         flash = [f'USB={args[1]}', 'flash']
 
@@ -212,7 +264,9 @@ def main():
     # delete all logs of this target first, so that no log of an earlier run
     # (e.g., of a test no longer in the lists) remains next to the new ones
     for f in glob.glob(os.path.join(log_dir, f'*-{trg}.log')) + \
-             glob.glob(os.path.join(log_dir, f'*-{trg}-unsafe.log')):
+             glob.glob(os.path.join(log_dir, f'*-{trg}-unsafe.log')) + \
+             glob.glob(os.path.join(log_dir, f'*-{trg}-cov.log')) + \
+             glob.glob(os.path.join(log_dir, f'*-{trg}-fault.log')):
         os.remove(f)
 
     def run_make(d, extra):
@@ -225,14 +279,16 @@ def main():
         for p in ('*.log', '*.cov', '*.impchk', '*.instr', '*.gcov'):
             for f in glob.glob(os.path.join(d, p)):
                 os.remove(f)
-        for b in ('build', 'build_unsafe'):
+        for b in ('build', 'build_unsafe', 'build_cov'):
             shutil.rmtree(os.path.join(d, b), ignore_errors=True)
 
-    def collect(d, out, groups):
+    def collect(d, out, groups, note=''):
         # concatenate the header and the file groups into the log, with the
         # separator between the (non-empty) groups
         with open(os.path.join(log_dir, out), 'wb') as o:
             o.write(head)
+            if note:
+                o.write((note + os.linesep).encode())
             first = True
             for files in groups:
                 if not files:
@@ -246,10 +302,14 @@ def main():
     def logs(d):
         return sorted(glob.glob(os.path.join(d, '*.log')))
 
-    def groups(d, nominal):
+    def groups(d, nominal, impact=True):
         # the log sections of one test in the order listed in the header
         if trg != 'host':
             return [logs(d)]
+        return cov_groups(d, nominal, impact)
+
+    def cov_groups(d, nominal, impact):
+        # the log sections of one test with coverage
         covs = [f for f in glob.glob(os.path.join(d, '*.cov'))
                 if not f.endswith('_int.cov')]
         if len(covs) != 1: fail(f'{d}: coverage summary')
@@ -260,10 +320,26 @@ def main():
         other = sorted(set(glob.glob(os.path.join(d, '*' + ext))) - set(own))
         intc = [f for f in [mod + '_int.cov'] if os.path.isfile(f)]
         instr = [f for f in [mod + '.impchk'] if os.path.isfile(f)]
-        if not instr: fail(f'{d}: instrumentation-impact report')
+        if impact and not instr:
+            fail(f'{d}: instrumentation-impact report')
         if nominal:
             return [logs(d), covs, instr, own, intc, other]
         return [logs(d), covs, instr, intc]
+
+    def run_coverage(d, tid):
+        # coverage on the board: run the test again, built with COVERAGE=1
+        note = ''
+        clean(d)
+        if run_make(d, ['OPT=cx', 'COVERAGE=1']) != 0:
+            # repeat only if no test was run (no QUTest log)
+            if logs(d): fail(f'{tid} coverage')
+            note = 'Repeated  : the first coverage run stopped before the tests'
+            print(note)
+            clean(d)
+            if run_make(d, ['OPT=cx', 'COVERAGE=1']) != 0:
+                fail(f'{tid} coverage')
+        collect(d, f'{tid}-{trg}-cov.log', cov_groups(d, True, False), note)
+        clean(d)
 
     # infrastructure test (QUTest self-check) ...............................
     test = 'TUN_QP_qutest'
@@ -283,10 +359,13 @@ def main():
         if not os.path.isdir(d): fail(test)
         clean(d)
         if run_make(d, ['OPT=cx']) != 0: fail(test)
-        collect(d, f'{test}-{trg}.log', groups(d, True))
-        if (trg == 'host') and not impact_ok(d):
+        impact = test not in NO_IMPACT_TESTS
+        collect(d, f'{test}-{trg}.log', groups(d, True, impact))
+        if (trg == 'host') and impact and not impact_ok(d):
             fail(f'{test} instrumentation impact')
         clean(d)
+        if coverage and test not in NO_COVERAGE_TESTS:
+            run_coverage(d, test)
 
     # integration tests: Q_UNSAFE first (separate build dir), nominal last ..
     for test, fix in INTEGRATION_TESTS:
@@ -306,6 +385,19 @@ def main():
         if (trg == 'host') and not impact_ok(d):
             fail(f'{test} {fix} instrumentation impact')
         clean(d)
+        if coverage:
+            run_coverage(d, tid)
+
+    # QS channel under overload (board only) ...............................
+    if trg != 'host':
+        for test, fix in CHANNEL_TESTS:
+            tid = f'{test}_{fix[len("test_"):]}'
+            d = os.path.join(test_dir, test, fix, trg)
+            if not os.path.isdir(d): fail(f'{test} {fix}')
+            clean(d)
+            if run_make(d, ['OPT=cx']) != 0: fail(f'{test} {fix}')
+            collect(d, f'{tid}-{trg}.log', [logs(d)])
+            clean(d)
 
     # build test of the link-time configuration check (host only) .........
     if trg == 'host':
@@ -346,8 +438,16 @@ def main():
                 if not ok: fail(f'{test}_{n}')
         clean(d)
 
-    # validation tests (SafeQP edition, board only) ........................
-    if safe and (trg != 'host'):
+    # optional tests: run only if their directory exists ...................
+    optional = {} # name of the test: result for the report at the end
+    def present(test):
+        found = os.path.isdir(os.path.join(test_dir, test))
+        optional[test] = 'not present' if not found else \
+                         'present, not run (board only)'
+        return found and (trg != 'host')
+
+    # validation tests (board only) ........................................
+    if present(VALIDATION_TESTS[0][0]):
         for test, fix in VALIDATION_TESTS:
             tid = f'{test}_{fix[len("test_"):]}'
             d = os.path.join(test_dir, test, fix, trg)
@@ -356,12 +456,28 @@ def main():
             if run_make(d, ['OPT=cx']) != 0: fail(f'{test} {fix}')
             collect(d, f'{tid}-{trg}.log', [logs(d)])
             clean(d)
+        optional[VALIDATION_TESTS[0][0]] = f'run, {len(VALIDATION_TESTS)} tests'
+
+    # tests of the RTOS ports (board only) .................................
+    if present(RTOS_TEST):
+        # in this process, because sys.executable is not always an executable
+        # file (Python in QTools for Windows)
+        rtos = runpy.run_path(os.path.join(test_dir, RTOS_TEST, 'run_rtos.py'))
+        try:
+            ok, skipped = rtos['main'](args[:2], log_dir)
+        except SystemExit as e:
+            print(e.code)
+            ok = False
+        if not ok: fail(RTOS_TEST)
+        n = len(rtos['RTOSES'])
+        optional[RTOS_TEST] = f'run, {n - len(skipped)} tests' + \
+            ''.join(f', {r} SKIPPED (not installed)' for r in skipped)
 
     # object-pointer size reported by the Target in every log ..............
     sizes = {}
     for f in sorted(glob.glob(os.path.join(log_dir, f'*-{trg}*.log'))):
-        if os.path.basename(f).startswith(CFGCHK_TEST[0]):
-            continue  # build test: the image is not executed
+        if os.path.basename(f).startswith((CFGCHK_TEST[0], RTOS_TEST)):
+            continue  # not QUTest logs
         txt = open(f, errors='replace').read()
         for s in sorted(set(re.findall(r'Obj-Ptr=(\d+)-bit', txt))) or ['?']:
             sizes.setdefault(s, []).append(os.path.basename(f))
@@ -370,6 +486,9 @@ def main():
     else:
         for s, fs in sorted(sizes.items()):
             print(f'Obj-Ptr   : {s}-bit in {len(fs)} logs: ' + ' '.join(fs))
+
+    for test, result in optional.items():
+        print(f'Optional  : {test}: {result}')
 
     print('OK')
 

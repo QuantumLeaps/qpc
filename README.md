@@ -122,7 +122,6 @@ describes a series of progressively advanced QP/C example applications.
 ## QP/C Extras
 The open source GPL distribution of QP/C can be augmented by the
 ["QP/C Extras"][QPX/C], which provide more advanced QP/C features, such as:
-- [QS software tracing][QS] component (QP Spy)
 - [QXK real-time kernel][QXK] component
 - Static-analysis configuration and automation scripts for PC-Lint-Plus (MISRA-C:2025 compliance)
 - Test suite (based on the [QUTest trace-based test harness][QUTest])

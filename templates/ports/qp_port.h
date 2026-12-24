@@ -40,8 +40,8 @@
 // representative example taken from one of the actual ports (the source port
 // is indicated next to the definition). This file is the reference and the
 // documentation anchor for the port interface. The definitions in the actual
-// ports differ in detail. The ports to other third-party RTOSes (e.g., embOS,
-// FreeRTOS, ThreadX, uC/OS-II, Zephyr) customize the same elements as the
+// ports differ in detail. The ports to the third-party RTOSes (FreeRTOS,
+// ThreadX, Zephyr) customize the same elements as the
 // third-party OS section below.
 //
 // The file is organized in visually separated sections, labeled with the
@@ -175,12 +175,14 @@ void QF_crit_exit_(void);
     #define QV_CPU_SLEEP() do {                  \
         __asm volatile ("cpsid i" ::: "memory"); \
         QF_INT_ENABLE();                         \
+        __asm volatile ("dsb" ::: "memory");     \
         __asm volatile ("wfi" ::: "memory");     \
         __asm volatile ("cpsie i" ::: "memory"); \
     } while (false)
 #else // no BASEPRI (QV uses PRIMASK)
     // macro to put the CPU to sleep inside QV_onIdle()
     #define QV_CPU_SLEEP() do {             \
+        __asm volatile ("dsb"::: "memory"); \
         __asm volatile ("wfi"::: "memory"); \
         QF_INT_ENABLE();                    \
     } while (false)
@@ -203,7 +205,10 @@ void QV_init(void);
 #ifdef __ARM_FP         //--------- if VFP available...
 // When the FPU is configured, clear the FPCA bit in the CONTROL register
 // to prevent wasting the stack space for the FPU context.
-#define QV_START()     __asm volatile ("msr CONTROL,%0" :: "r" (0) : "memory")
+// The ISB makes the new CONTROL value effective for the next instruction,
+// as recommended in ARM Application Note 321.
+#define QV_START() \
+    __asm volatile ("msr CONTROL,%0\n isb" :: "r" (0) : "memory")
 #endif
 
 // include files
@@ -265,7 +270,10 @@ static inline uint32_t QK_get_IPSR(void) {
 #ifdef __ARM_FP         //--------- if VFP available...
 // When the FPU is configured, clear the FPCA bit in the CONTROL register
 // to prevent wasting the stack space for the FPU context.
-#define QK_START()     __asm volatile ("msr CONTROL,%0" :: "r" (0) : )
+// The ISB makes the new CONTROL value effective for the next instruction,
+// as recommended in ARM Application Note 321.
+#define QK_START() \
+    __asm volatile ("msr CONTROL,%0\n isb" :: "r" (0) : "memory")
 #endif
 
 // ARM Cortex-R only: deprecated QK ISR macros (taken from ports/arm-cr/qk/gnu).
@@ -345,7 +353,10 @@ static inline uint32_t QXK_get_IPSR(void) {
 #ifdef __ARM_FP         //--------- if VFP available...
 // When the FPU is configured, clear the FPCA bit in the CONTROL register
 // to prevent wasting the stack space for the FPU context.
-#define QXK_START()     __asm volatile ("msr CONTROL,%0" :: "r" (0) : )
+// The ISB makes the new CONTROL value effective for the next instruction,
+// as recommended in ARM Application Note 321.
+#define QXK_START() \
+    __asm volatile ("msr CONTROL,%0\n isb" :: "r" (0) : "memory")
 #endif
 
 // include files

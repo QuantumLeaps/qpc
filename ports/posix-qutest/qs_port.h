@@ -7,12 +7,20 @@
 //                    ------------------------
 //                    Modern Embedded Software
 //
-// SPDX-License-Identifier: LicenseRef-QL-commercial
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-QL-commercial
 //
-// This software is licensed under the terms of the Quantum Leaps commercial
-// license agreement. Its use requires a valid Quantum Leaps commercial or
-// evaluation license. See the file LICENSE.txt in the root directory of this
-// distribution for the license notice.
+// This software is dual-licensed under the terms of the open-source GNU
+// General Public License, version 3 or later (GPL-3.0-or-later), or,
+// alternatively, under the terms of one of the closed-source Quantum Leaps
+// commercial licenses.
+//
+// Redistributions in source code must retain this top-level comment block.
+//
+// NOTE:
+// The GPL does NOT permit distributing this code as part of proprietary
+// (closed-source) programs. For such use, please contact Quantum Leaps for
+// a commercial license, which is an alternative to the GPL designed
+// explicitly for closed-source distribution.
 //
 // Quantum Leaps contact information:
 // <www.state-machine.com/licensing>
@@ -21,11 +29,13 @@
 #ifndef QS_PORT_H_
 #define QS_PORT_H_
 
-// object pointer size in bytes
-#define QS_OBJ_PTR_SIZE  4U
-
-// function pointer size in bytes
-#define QS_FUN_PTR_SIZE  4U
+#if defined(_WIN64) || defined(__LP64__) || defined(_LP64)  // 64-bit OS?
+    #define QS_OBJ_PTR_SIZE 8U
+    #define QS_FUN_PTR_SIZE 8U
+#else  // 32-bit OS
+    #define QS_OBJ_PTR_SIZE 4U
+    #define QS_FUN_PTR_SIZE 4U
+#endif
 
 //============================================================================
 // NOTE: QS might be used with or without other QP components, in which

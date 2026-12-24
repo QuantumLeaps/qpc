@@ -451,9 +451,10 @@ QTimeEvt * QTimeEvt_expire_(QTimeEvt * const me,
     }
 
     // the timeout is posted (by the caller), but not acknowledged yet
-    // NOTE: the counter saturates, which matters only for applications
+    // NOTE: the counter saturates. Its range is that of the native event
+    // queue (QF_EQUEUE_CTR_SIZE), so this matters only for applications
     // that never acknowledge timeouts with QTimeEvt_wasDisarmed()
-    if (me->nPosted < 0xFFU) {
+    if (me->nPosted < QTE_MAX_POSTED) {
         ++me->nPosted;
     }
 

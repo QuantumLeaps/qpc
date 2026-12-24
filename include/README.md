@@ -2,7 +2,6 @@
 The open source GPL distribution of QP/C can be augmented by the
 [QP/C Extras][Extras], which provide more advanced QP/C features, such as:
 
-- QS software tracing component (QP Spy);
 - QXK real-time kernel component;
 - Static-analysis configuration and automation scripts for the PC-Lint-Plus static analysis tool;
 - Test suite (for the QUTest trace-based test harness?) that demonstrates
@@ -26,18 +25,9 @@ QP/C Extras consist of the following directories and files:
 qpc/             // qpc installation directory
 |
 +---include/
-|       qs.h     // QS target-resident software tracing public header file
-|       qs_pkg.h // QS target-resident software tracing package-scope header
 |       qxk.h    // QXK dual-mode real-time kernel header file
 |
 +---src/
-|   |
-|   +---qs/      // QS target-resident software tracing component implementation
-|   |       qs.c
-|   |       qs_64bit.c
-|   |       qs_fp.c
-|   |       qs_rx.c
-|   |       qutest.c
 |   |
 |   \---qxk/      // QXK dual-mode component implementation
 |           qxk.c
@@ -46,38 +36,22 @@ qpc/             // qpc installation directory
 |           qxk_xthr.c
 |
 +---ports/
-|   +---arm-cm/
-|   |   +---qxk/
-|   |   |   +---armclang/
-|   |   |   |       qxk_port.c
-|   |   |   |       qp_port.h
-|   |   |   |       qs_port.h
-|   |   |   |
-|   |   |   +---gnu/
-|   |   |   |       qxk_port.c
-|   |   |   |       qp_port.h
-|   |   |   |       qs_port.h
-|   |   |   |
-|   |   |   \---iar/
-|   |   |           qxk_port.c
-|   |   |           qp_port.h
-|   |   |           qs_port.h
-|   |   |
-|   |   \---qutest/
-|   |           qp_port.h
-|   |           qs_port.h
-|   |
-|   +---posix-qutest/
-|   |       qp_port.h
-|   |       qs_port.h
-|   |       qutest_port.c
-|   |       safe_std.h
-|   |
-|   \---win32-qutest/
-|           qp_port.h
-|           qs_port.h
-|           qutest_port.c
-|           safe_std.h
+|   \---arm-cm/
+|       \---qxk/
+|           +---armclang/
+|           |       qxk_port.c
+|           |       qp_port.h
+|           |       qs_port.h
+|           |
+|           +---gnu/
+|           |       qxk_port.c
+|           |       qp_port.h
+|           |       qs_port.h
+|           |
+|           \---iar/
+|                   qxk_port.c
+|                   qp_port.h
+|                   qs_port.h
 |
 +---static-analysis/
 |   |

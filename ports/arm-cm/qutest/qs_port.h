@@ -7,12 +7,20 @@
 //                    ------------------------
 //                    Modern Embedded Software
 //
-// SPDX-License-Identifier: LicenseRef-QL-commercial
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-QL-commercial
 //
-// This software is licensed under the terms of the Quantum Leaps commercial
-// license agreement. Its use requires a valid Quantum Leaps commercial or
-// evaluation license. See the file LICENSE.txt in the root directory of this
-// distribution for the license notice.
+// This software is dual-licensed under the terms of the open-source GNU
+// General Public License, version 3 or later (GPL-3.0-or-later), or,
+// alternatively, under the terms of one of the closed-source Quantum Leaps
+// commercial licenses.
+//
+// Redistributions in source code must retain this top-level comment block.
+//
+// NOTE:
+// The GPL does NOT permit distributing this code as part of proprietary
+// (closed-source) programs. For such use, please contact Quantum Leaps for
+// a commercial license, which is an alternative to the GPL designed
+// explicitly for closed-source distribution.
 //
 // Quantum Leaps contact information:
 // <www.state-machine.com/licensing>
@@ -36,9 +44,6 @@
 #ifndef QP_PORT_H_
 #include "qp_port.h" // use QS with QP
 #endif
-
-#define QS_MEM_SYS() QF_MEM_SYS()
-#define QS_MEM_APP() QF_MEM_APP()
 
 #include "qs.h"      // QS platform-independent public interface
 

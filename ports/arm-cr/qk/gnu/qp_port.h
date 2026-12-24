@@ -53,18 +53,18 @@
 // QF interrupt disable/enable, see NOTE2
 #ifdef __thumb__  // THUMB mode?
 
-    #define QF_INT_DISABLE()    __asm volatile ("cpsid i")
-    #define QF_INT_ENABLE()     __asm volatile ("cpsie i")
-    #define QF_INT_ENABLE_ALL() __asm volatile ("cpsie if")
+    #define QF_INT_DISABLE()    __asm volatile ("cpsid i" ::: "memory")
+    #define QF_INT_ENABLE()     __asm volatile ("cpsie i" ::: "memory")
+    #define QF_INT_ENABLE_ALL() __asm volatile ("cpsie if" ::: "memory")
 
 #elif (defined __arm__) // ARM mode?
 
     #define QF_INT_DISABLE()   \
-        __asm volatile ("MSR cpsr_c,#(0x1F | 0x80)" ::: "cc")
+        __asm volatile ("MSR cpsr_c,#(0x1F | 0x80)" ::: "cc", "memory")
     #define QF_INT_ENABLE() \
-        __asm volatile ("MSR cpsr_c,#(0x1F)" ::: "cc")
+        __asm volatile ("MSR cpsr_c,#(0x1F)" ::: "cc", "memory")
     #define QF_INT_ENABLE_ALL() \
-        __asm volatile ("MSR cpsr_c,#(0x1F)" ::: "cc")
+        __asm volatile ("MSR cpsr_c,#(0x1F)" ::: "cc", "memory")
 #else
     #error Incorrect CPU mode. Must be either __arm__ or __thumb__.
 #endif
@@ -80,10 +80,10 @@
 } while (false)
 
 #define QF_CRIT_EXIT() \
-    __asm volatile ("MSR cpsr_c,%0" :: "r" (cpsr_) : "cc")
+    __asm volatile ("MSR cpsr_c,%0" :: "r" (cpsr_) : "cc", "memory")
 
 #define QF_CRIT_EST()           QF_INT_DISABLE()
-#define QF_CRIT_EXIT_NOP()      __asm volatile ("ISB")
+#define QF_CRIT_EXIT_NOP()      __asm volatile ("ISB" ::: "memory")
 
 // Check if the code executes in the ISR context
 #define QK_ISR_CONTEXT_() (QK_priv_.intNest != 0U)
@@ -115,6 +115,8 @@ void QF_IRQ_Handler(void); // IRQ exception handler (dispatcher), NOTE4
 // which again never disables the FIQ-type interrupts. This policy allows
 // for nesting critical sections, which is necessary inside IRQ-type
 // interrupts that run with interrupts (IRQ) disabled.
+// The "memory" clobber keeps the compiler from moving memory accesses out of
+// the critical section (it is a COMPILER BARRIER only, no instruction).
 //
 // NOTE4:
 // All IRQ-type interrupts are "kernel-aware" and go through the IRQ

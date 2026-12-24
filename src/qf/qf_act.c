@@ -42,6 +42,9 @@ Q_DEFINE_THIS_MODULE("qf_act")
 // QP version string embedded in the binary image
 char const QP_versionStr[24] = "QP/C " QP_VERSION_STR;
 
+// const volatile pointer to QP_versionStr[] (in ROM), see qp_pkg.h
+char const * const volatile QP_versionPtr_ = &QP_versionStr[0];
+
 //----------------------------------------------------------------------------
 //! @public @memberof QEvt
 void QEvt_ctor(QEvt * const me, enum_t const sig) {

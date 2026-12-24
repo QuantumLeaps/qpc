@@ -48,7 +48,7 @@
 // ThreadX event queue and thread types
 #define QACTIVE_EQUEUE_TYPE     TX_QUEUE
 #define QACTIVE_THREAD_TYPE     TX_THREAD
-#define QACTIVE_OS_OBJ_TYPE     uint8_t
+#define QACTIVE_OS_OBJ_TYPE     QThreadXCtr // see NOTE4
 
 // QF priority offset within ThreadX priority numbering scheme
 #define QF_TX_PRIO_OFFSET       2U
@@ -75,6 +75,13 @@
 
 // include files -------------------------------------------------------------
 #include "tx_api.h"        // ThreadX API
+
+// slot accounting for the ThreadX queue of an Active Object, see NOTE4
+typedef struct {
+    USHORT nUsed; // # events in the queue plus # slots reserved by posters
+    USHORT len;   // length of the queue [events]
+} QThreadXCtr;
+
 #include "qp.h"            // QP platform-independent public interface
 
 enum ThreadX_ThreadAttrs {
@@ -140,6 +147,29 @@ extern ULONG _tx_thread_system_state;
 // NOTE3:
 // The ThreadX critical section must be able to nest, which is the case with
 // the tx_interrupt_control() API.
+//
+// NOTE4:
+// The ThreadX queue API must be called outside the QF critical section, so
+// the free slots reported by ThreadX can change between checking the margin
+// and sending the event. Therefore the port counts the used slots itself:
+// nUsed is incremented in the same critical section that checks the margin
+// (which reserves the slot *before* the ThreadX call) and is decremented once
+// for every received event and for every event refused by ThreadX.
+//
+// nUsed can exceed len for two reasons: posting with QF_NO_MARGIN is always
+// counted, and ThreadX hands an event directly to a waiting thread without
+// using a slot, while nUsed counts the event until the thread runs. For that
+// reason (len - nUsed) must not be used without checking.
+// Both members are 16-bit, which is the largest range of the native QEQueue
+// (QEQueueCtr), regardless of QF_EQUEUE_CTR_SIZE. QActive_start()
+// limits the queue length, so that nUsed cannot overflow.
+//
+// nUsed must never be smaller than the number of events in the RTOS queue,
+// which is checked by assertions at every post and get. nUsed can be larger,
+// because of the slots reserved by posters, so equality cannot be checked.
+// Applications must not access the RTOS queue of an AO directly: events sent
+// that way trip the assertions, but events removed that way (e.g., flushing
+// the queue) are not detected and make posting with margin fail too early.
 //
 
 #endif // QP_PORT_H_

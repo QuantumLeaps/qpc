@@ -34,6 +34,11 @@
 // helper macros...
 #define QACTIVE_CAST_(ptr_)     ((QActive *)(ptr_))
 
+// const volatile pointer to the QP version string (defined in qf_act.c).
+// Reading it (see QHsm_init_() and QMsm_init_()) keeps the version string
+// in the image.
+extern char const * const volatile QP_versionPtr_;
+
 //! @static @private @memberof QActive
 extern QActive * QActive_registry_[QF_MAX_ACTIVE + 1U];
 
@@ -55,6 +60,13 @@ extern QTimeEvt QTimeEvt_timeEvtHead_[QF_MAX_TICK_RATE];
 // derived from the QTimeEvt::nStale and QTimeEvt::nPosted counters
 #define QTE_FLAG_WAS_DISARMED   (1U << 6U) // no stale timeout (nStale == 0)
 #define QTE_FLAG_POSTED         (1U << 5U) // timeout(s) posted (nPosted != 0)
+
+// saturation limit of the QTimeEvt::nPosted counter (range of QEQueueCtr)
+#if (QF_EQUEUE_CTR_SIZE == 1U)
+    #define QTE_MAX_POSTED      0xFFU
+#else // (QF_EQUEUE_CTR_SIZE == 2U), validated in qp.h
+    #define QTE_MAX_POSTED      0xFFFFU
+#endif
 
 // maximum number of time events linked at one tick rate (see code.dox)
 #if ((2U * QF_MAX_ACTIVE) > 8U)

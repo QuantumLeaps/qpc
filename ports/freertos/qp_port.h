@@ -57,6 +57,8 @@
 #define QF_INT_DISABLE()        taskDISABLE_INTERRUPTS()
 #define QF_INT_ENABLE()         taskENABLE_INTERRUPTS()
 
+#ifndef ESP_PLATFORM
+
 // QF critical section for FreeRTOS (task level), see NOTE2
 #define QF_CRIT_STAT
 #define QF_CRIT_ENTRY()         taskENTER_CRITICAL()
@@ -68,9 +70,38 @@
 #include "task.h"      // FreeRTOS task management
 #include "queue.h"     // FreeRTOS queue management
 
+#else // ESP-IDF FreeRTOS (up to 2 cores), see NOTE5
+
+// QF critical section for ESP-IDF (task level) with the QF spinlock
+#define QF_CRIT_STAT
+#define QF_CRIT_ENTRY()         taskENTER_CRITICAL(&QF_spinlock)
+#define QF_CRIT_EXIT()          taskEXIT_CRITICAL(&QF_spinlock)
+#define QF_CRIT_EST()           taskENTER_CRITICAL(&QF_spinlock)
+
+// include files -------------------------------------------------------------
+#include "freertos/FreeRTOS.h" // FreeRTOS master include file
+#include "freertos/task.h"     // FreeRTOS task management
+#include "freertos/queue.h"    // FreeRTOS queue management
+
+#ifdef CONFIG_FREERTOS_SMP
+    #error QP port to ESP-IDF supports only the ESP-IDF FreeRTOS kernel
+#endif
+
+// the spinlock of all QF critical sections, on all cores, see NOTE5
+extern portMUX_TYPE QF_spinlock;
+
+#endif // ESP_PLATFORM
+
 typedef struct {
     StaticQueue_t queue;
     StaticTask_t  task;
+
+    // slot accounting for the FreeRTOS queue of the AO, see NOTE4
+    uint16_t nUsed; // # events in the queue plus # slots reserved by posters
+    uint16_t len;   // length of the queue [events]
+#ifdef ESP_PLATFORM
+    uint8_t core;   // core of the AO task + 1 (0: any core), see NOTE5
+#endif
 } OsObject;
 
 #include "qp.h"        // QP platform-independent public interface
@@ -91,8 +122,10 @@ typedef struct {
     (QActive_publishFromISR_((e_), (pxHigherPrioTaskWoken_),          \
                         (void const *)(sender_)))
 
+#if (QF_MAX_TICK_RATE > 0U)
 #define QTIMEEVT_TICK_FROM_ISR(tickRate_, pxHigherPrioTaskWoken_, sender_) \
     (QTimeEvt_tickFromISR_((tickRate_), (pxHigherPrioTaskWoken_), (sender_)))
+#endif // (QF_MAX_TICK_RATE > 0U)
 
 #else // ndef Q_SPY
 
@@ -109,8 +142,10 @@ typedef struct {
     (QActive_publishFromISR_((e_), (pxHigherPrioTaskWoken_),          \
                         (void *)0))
 
+#if (QF_MAX_TICK_RATE > 0U)
 #define QTIMEEVT_TICK_FROM_ISR(tickRate_, pxHigherPrioTaskWoken_, dummy) \
     (QTimeEvt_tickFromISR_((tickRate_), (pxHigherPrioTaskWoken_), (void *)0))
+#endif // (QF_MAX_TICK_RATE > 0U)
 
 #endif // Q_SPY
 
@@ -123,12 +158,14 @@ void QActive_publishFromISR_(QEvt const * const e,
                           BaseType_t * const pxHigherPriorityTaskWoken,
                           void const * const sender);
 
+#if (QF_MAX_TICK_RATE > 0U)
 void QTimeEvt_tickFromISR_(uint_fast8_t const tickRate,
                           BaseType_t * const pxHigherPriorityTaskWoken,
                           void const * const sender);
 
 #define QF_TICK_FROM_ISR(pxHigherPrioTaskWoken_, sender_) \
     QTIMEEVT_TICK_FROM_ISR(0U, pxHigherPrioTaskWoken_, sender_)
+#endif // (QF_MAX_TICK_RATE > 0U)
 
 #ifdef QEVT_DYN_CTOR // Shall the ctor for the ::QEvt class be provided?
 
@@ -168,7 +205,12 @@ void QMPool_putFromISR(QMPool * const me, void *block,
 
 enum FreeRTOS_TaskAttrs {
     TASK_NAME_ATTR
+#ifdef ESP_PLATFORM
+    , TASK_CORE_ATTR // attr2: core number (0 or 1) or tskNO_AFFINITY
+#endif
 };
+
+#ifndef ESP_PLATFORM // ESP-IDF provides its own hooks
 
 // FreeRTOS hooks prototypes (not provided by FreeRTOS)
 #if (configUSE_IDLE_HOOK > 0)
@@ -185,6 +227,8 @@ enum FreeRTOS_TaskAttrs {
                                        StackType_t **ppxIdleTaskStackBuffer,
                                        uint32_t *pulIdleTaskStackSize);
 #endif
+
+#endif // ndef ESP_PLATFORM
 
 //============================================================================
 // interface used only inside QF, but not in applications
@@ -224,6 +268,58 @@ enum FreeRTOS_TaskAttrs {
 // provides the "FromISR" variants for QP functions and "FROM_ISR" variants
 // for QP macros to be used inside ISRs. ONLY THESE "FROM_ISR" VARIANTS
 // ARE ALLOWED INSIDE ISRs AND CALLING THE TASK-LEVEL APIs IS AN ERROR.
+//
+// NOTE4:
+// The FreeRTOS queue API is called outside the QF critical section, so the
+// free slots reported by FreeRTOS can change between checking the margin and
+// sending the event. Therefore the port counts the used slots itself: nUsed
+// is incremented in the same critical section that checks the margin (which
+// reserves the slot *before* the FreeRTOS call) and is decremented once for
+// every received event and for every event refused by FreeRTOS. This applies
+// to the task-level and to the "FromISR" APIs, which share the counter.
+//
+// nUsed can exceed len, because posting with QF_NO_MARGIN is always counted
+// and because a received event is counted until the AO task enters the
+// critical section in QActive_get_(). For that reason (len - nUsed) must not
+// be used without checking.
+// Both members are 16-bit, which is the largest range of the native QEQueue
+// (QEQueueCtr), regardless of QF_EQUEUE_CTR_SIZE. QActive_start()
+// limits the queue length, so that nUsed cannot overflow.
+//
+// nUsed must never be smaller than the number of events in the RTOS queue,
+// which is checked by assertions at every post and get. nUsed can be larger,
+// because of the slots reserved by posters, so equality cannot be checked.
+// Applications must not access the RTOS queue of an AO directly: events sent
+// that way trip the assertions, but events removed that way (e.g., flushing
+// the queue) are not detected and make posting with margin fail too early.
+//
+// NOTE5:
+// ESP-IDF (detected by the macro ESP_PLATFORM, which ESP-IDF defines for all
+// its builds) comes with its own FreeRTOS kernel, which runs tasks on up to
+// two cores at the same time. Masking the interrupts stops only the local
+// core. Therefore, on ESP-IDF, all QF critical sections, in tasks and in
+// ISRs, take the one spinlock QF_spinlock, so that the slot accounting
+// (NOTE4), the event pools, time events and subscriber lists are consistent
+// across the cores. On a single-core chip (e.g., ESP32-C6) the spinlock
+// costs nearly nothing. The other FreeRTOS kernel of ESP-IDF, the
+// "Amazon SMP" option (CONFIG_FREERTOS_SMP), is not supported.
+//
+// Limitations on ESP-IDF:
+// - QF_SCHED_LOCK_() (vTaskSuspendAll()) stops the task switching only on
+//   the calling core. During QF_publish_() a subscriber on the other core
+//   can process the event before the remaining subscribers got it. The
+//   event itself is protected by its reference counter.
+// - The tasks of the AOs run on any core, unless QActive_setAttr() with
+//   TASK_CORE_ATTR pins the AO to one core (before QActive_start()).
+// - The AO tasks start only in QF_run() (the ESP-IDF scheduler runs already
+//   when app_main() is called). QF_run() returns and app_main() can end.
+// - The QP code is in flash, so the "FromISR" APIs must not be called from
+//   interrupts registered with ESP_INTR_FLAG_IRAM.
+// - ESP-IDF fixes configMAX_PRIORITIES at 25, so QF_MAX_ACTIVE must not
+//   exceed 25 (checked at compile time). The AO tasks get the FreeRTOS
+//   priority QP-priority + tskIDLE_PRIORITY by default; ESP-IDF runs its own
+//   tasks at high priorities (e.g., esp_timer 22, IPC 24), which keep
+//   preempting AOs with lower FreeRTOS priorities.
 
 #endif // QP_PORT_H_
 

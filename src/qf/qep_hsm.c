@@ -165,6 +165,9 @@ void QHsm_init_(QAsm * const me,
     void const * const e,
     uint_fast8_t const qsId)
 {
+    // volatile read keeps QP_versionStr[] in the image (see qp_pkg.h)
+    (void)QP_versionPtr_;
+
 #ifdef Q_SPY
     // produce QS dictionary for QHsm_top handler...
     // NOTE: the QHsm_top dictionary needs to be produced only once

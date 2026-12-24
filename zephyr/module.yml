@@ -1,3 +1,7 @@
+# QP/C Zephyr module (the port is in ports/zephyr)
+# SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-QL-commercial
+
+name: qpc
 build:
-  cmake: zephyr
-  kconfig: zephyr/Kconfig
+  cmake: ports/zephyr
+  kconfig: ports/zephyr/Kconfig

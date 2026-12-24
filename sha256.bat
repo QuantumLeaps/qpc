@@ -1,6 +1,6 @@
 @setlocal
 
-set FNAME=qpc_8.1.7.sha256
+set FNAME=qpc_8.2.0.sha256
 
 :: usage
 @echo Usage: sha256 [gen]
@@ -11,7 +11,7 @@ set FNAME=qpc_8.1.7.sha256
 
 @if NOT "%1"=="gen" (
 sha256sum --check --warn %FNAME%
-goto end
+goto :eof
 )
 
 @echo generating %FNAME%...
@@ -25,18 +25,16 @@ goto end
     ports/arm-cr/qk/gnu/* ports/arm-cr/qk/iar/* ports/arm-cr/qk/ti/* ^
     ports/arm-cr/qv/gnu/* ports/arm-cr/qv/iar/* ports/arm-cr/qv/ti/* ^
     ports/msp430/qk/* ports/msp430/qv/* ports/msp430/qutest/* ^
-    ports/embos/* ^
     ports/freertos/* ^
     ports/threadx/* ^
-    ports/uc-os2/* ^
     ports/qep-only/* ^
     ports/posix/* ports/posix-qv/* ports/posix-qutest/* ^
     ports/win32/* ports/win32-qv/* ports/win32-qutest/* ^
+    ports/zephyr/*.* ports/zephyr/Kconfig ^
     zephyr/* ^
     CMakeLists.txt ^
     > %FNAME%
 qclean
 @echo done
 
-:end
 @endlocal

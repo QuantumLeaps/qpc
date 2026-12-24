@@ -45,9 +45,14 @@
     #define Q_ASSERT_STATIC(expr_)  _Static_assert((expr_), "QP static assert")
 #endif
 
+// QF configuration for QV -- data members of the QActive class...
+
+// QActive event queue type
+#define QACTIVE_EQUEUE_TYPE     QEQueue
+
 // interrupt disabling policy, see NOTE2
-#define QF_INT_DISABLE()       __asm__ volatile("csrc mstatus,8")
-#define QF_INT_ENABLE()        __asm__ volatile("csrs mstatus,8")
+#define QF_INT_DISABLE()       __asm__ volatile("csrc mstatus,8" ::: "memory")
+#define QF_INT_ENABLE()        __asm__ volatile("csrs mstatus,8" ::: "memory")
 
 // QF critical section entry/exit, see NOTE3
 #define QF_CRIT_STAT           unsigned int mstatus_;
@@ -58,13 +63,13 @@
 
 #define QF_CRIT_EST()          QF_INT_DISABLE()
 #define QF_CRIT_EXIT() \
-    __asm__ volatile ("csrw mstatus, %0" :: "rK"(mstatus_))
+    __asm__ volatile ("csrw mstatus, %0" :: "rK"(mstatus_) : "memory")
 
 // support for fast LOG2, see NOTE4
 #define QF_LOG2(n_) ((uint_fast8_t)(32U - __builtin_clz((n_))))
 
 // NOP instruction for RISC-V, NOTE5
-#define QF_CRIT_EXIT_NOP()     __asm__ volatile ("nop")
+#define QF_CRIT_EXIT_NOP()     __asm__ volatile ("nop" ::: "memory")
 
 // include files -------------------------------------------------------------
 #include "qp.h"        // QP framework
@@ -80,6 +85,8 @@
 // This policy is appropriate for CPUs that disable interrupts inside ISRs,
 // which is the case with RISC-V. Also, this policy allows *nesting* of
 // critical sections.
+// The "memory" clobber keeps the compiler from moving memory accesses out of
+// the critical section (it is a COMPILER BARRIER only, no instruction).
 //
 // NOTE4:
 // The __builtin_clz() function is used for the integer log-base-2

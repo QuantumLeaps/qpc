@@ -116,7 +116,12 @@
 #ifdef __ARM_FP         //--------- if VFP available...
 // When the FPU is configured, clear the FPCA bit in the CONTROL register
 // to prevent wasting the stack space for the FPU context.
-#define QK_START()     __set_CONTROL(0U)
+// The ISB makes the new CONTROL value effective for the next instruction,
+// as recommended in ARM Application Note 321.
+#define QK_START() do { \
+    __set_CONTROL(0U);  \
+    __ISB();            \
+} while (false)
 #endif
 
 // include files -------------------------------------------------------------
@@ -124,13 +129,13 @@
 #include "qk.h"        // QK kernel
 
 // prototypes
-void QF_int_disable_(void);
-void QF_int_enable_(void);
-void QF_crit_entry_(void);
-void QF_crit_exit_(void);
+__attribute__((naked)) void QF_int_disable_(void);
+__attribute__((naked)) void QF_int_enable_(void);
+__attribute__((naked)) void QF_crit_entry_(void);
+__attribute__((naked)) void QF_crit_exit_(void);
 
 void QK_init(void);
-void QK_thread_ret(void);
+__attribute__((naked)) void QK_thread_ret(void);
 
 //============================================================================
 // NOTE1:
